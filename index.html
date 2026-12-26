@@ -1451,7 +1451,9 @@ body.theme-city #edge { opacity: calc(var(--edgeO) * var(--edgeK) * .45); }
 /* ═══ 네온룸: 한 장으로 구운 방 + 글자 자리 ═══ */
 #cityScene canvas.rbk { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 1.1s ease; }
 #cityScene .room.live { will-change: transform; }
-#roomCat { position: absolute; pointer-events: none; -webkit-mask: radial-gradient(ellipse 50% 50% at 50% 50%, #000 82%, transparent 100%); mask: radial-gradient(ellipse 50% 50% at 50% 50%, #000 82%, transparent 100%); }
+#roomFx { position: absolute; pointer-events: none; }
+body.rmph :is(#cityBloom, #cityV, #citySigns, #cityBack, #cityKoi, #cityFly, #cityWeather), body.rmph #cityScene > :is(.srch, .calm, .haze) { display: none !important; }
+#cityFlat { display: none; position: absolute; inset: 0; pointer-events: none; background: #04090c no-repeat; } body.rmph.cflat #cityFlat { display: block; }
 #cityScene .room.live .dim { opacity: var(--o); }
 #cityScene .scrim { position: absolute; left: 0; top: 0; width: 37%; height: 84%; opacity: 0; transition: opacity 1.2s ease; pointer-events: none;
   background: radial-gradient(ellipse 92% 74% at 30% 42%, rgba(2,7,20,.74), rgba(2,7,20,.60) 36%, rgba(2,7,20,.30) 62%, rgba(2,7,20,.09) 82%, transparent); }
@@ -1512,6 +1514,7 @@ body.theme-city #lyrics .line.active { text-shadow: 0 1px 3px rgba(0,2,10,.95), 
 <div id="cityScene" aria-hidden="true">
   <div class="sky"></div>
   <canvas id="cityBack"></canvas>
+  <div id="cityFlat"></div>
   <canvas id="city3"></canvas>
   <div class="cityv" id="cityV"></div>
 <div id="citySigns"><div class="sv"><div class="hkoi"><svg width="560" height="300" viewBox="0 0 560 300"><defs>
@@ -4077,53 +4080,62 @@ const fogTex = {
    좌표는 전부 1600×900 장면 기준. WebGL을 못 쓰면 켜지지 않고 예전 방식(skyPaint 등)이 그대로 보임 */
 
 /* ═══════════════ 네온룸 방 그림: 정지한 부분은 캔버스 한 장으로 굽고, 움직이는 것만 SVG로 남김 ═══════════════
-   흐림 필터·혼합 모드·노이즈가 한 번만 계산되고, 매 프레임엔 불꽃·고양이·모니터·홀로그램만 다시 그림.
+   흐림 필터·혼합 모드·노이즈가 한 번만 계산되고, 매 프레임엔 불꽃·모니터·홀로그램·김만 다시 그림.
    앨범 색·창 크기·빛 세기가 바뀌면 새로 구워서 부드럽게 바꿔치기. 실패하면 원래 SVG 그대로 씀 */
+const mulb = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const roomBake = {
   LIVE: '.flame, .cglow, .catTail, .catBody, .catHead, .steam, .wisp, .eqb, .neon, .hp, #roomClock, .fan, .fanSh, .scr.lv',
   key: '', cv: null, timer: 0, fail: false, seq: 0,
-  /* 3D로 모델링해 빛을 계산한 방 그림. room=따뜻한 빛, room-light=앨범 색을 입힐 빛, cat=고양이 17장. 못 불러오면 SVG 방으로 */
-  BOX: [684, -120, 916, 1230], CATB: [975, 650, 270, 225], CATN: 17, EYES: [[1042.15, 751.84, 3.13], [1052.12, 753.46, 3.14]], CAND: [[1475, 712.4, 1], [1508, 741.9, 0.85], [1558, 709.1, 1], [1558, 574.3, 0.85], [927, 640.2, 0.75], [944, 661.9, 0.62]], ph: undefined,
+  /* 3D로 모델링해 빛을 계산한 테라스와 방. room=장면 전체(창밖은 투명), room-light=앨범 색을 입힐 빛. 못 불러오면 SVG 방으로 */
+  BOX: [0, -120, 1600, 1230], CAND: [[1475, 712.4, 1], [1508, 741.9, .85], [1558, 709.1, 1], [1558, 574.3, .85], [927, 640.2, .75], [944, 661.9, .62]], ph: undefined,
   async photo() {
-    if (this.ph !== undefined) return this.ph; const ld = async f => { const im = new Image(); im.src = f + '?v=57389b2f'; await im.decode(); return im; };
-    try { const [a, b, c] = await Promise.race([Promise.all([ld('room.webp'), ld('room-light.webp'), ld('cat.webp').catch(() => null)]), new Promise((_, j) => setTimeout(() => j(new Error('시간 초과')), 15000))]); this.ph = { a, b, c }; } catch (e) { console.warn('[room] 방 그림을 못 불러와 SVG로 표시', e && e.message); this.ph = null; }
+    if (this.ph !== undefined) return this.ph; const ld = async f => { const im = new Image(); im.src = f + '?v=88e1733a'; await im.decode(); return im; };
+    try { const [a, b] = await Promise.race([Promise.all([ld('room.webp'), ld('room-light.webp')]), new Promise((_, j) => setTimeout(() => j(new Error('시간 초과')), 15000))]); this.ph = { a, b }; body.classList.add('rmph'); } catch (e) { console.warn('[room] 방 그림을 못 불러와 SVG로 표시', e && e.message); this.ph = null; }
     this.svg.style.visibility = ''; return this.ph;
   },
   /* 방 그림을 캔버스에: 위아래로 모자란 곳은 끝줄을 늘려 어둡게 이어 붙임 */
   paintRoom(g, W, H, vb, c1, cl) {
     const [, y0, vw] = vb.split(' ').map(Number), k = W / vw, [bx, by, bw, bh] = this.BOX, X = bx * k, Y = (by - y0) * k, w = bw * k, h = bh * k, { a, b } = this.ph; g.imageSmoothingQuality = 'high';
-    g.save(); g.filter = `brightness(${(.45 + .55 * cl).toFixed(3)})`; if (Y > 0) g.drawImage(a, 0, 0, a.width, 2, X, 0, w, Y + 1); if (Y + h < H) g.drawImage(a, 0, a.height - 3, a.width, 2, X, Y + h - 1, w, H - Y - h + 1); g.drawImage(a, X, Y, w, h); g.restore();
-    for (const [p, q] of [[Y, 0], [Y + h, H]]) if (p > 0 && p < H) { const l = g.createLinearGradient(0, p, 0, p + Math.sign(q - p) * 260 * k); l.addColorStop(0, 'rgba(5,3,5,0)'); l.addColorStop(1, 'rgba(5,3,5,.92)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = l; g.fillRect(X, Math.min(p, q), w, Math.abs(q - p)); g.globalCompositeOperation = 'source-over'; }
-    const t = document.createElement('canvas'); t.width = b.width; t.height = b.height; const x = t.getContext('2d'); x.drawImage(b, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = `color-mix(in srgb, ${c1} 62%, #ffb27a)`; x.fillRect(0, 0, t.width, t.height); this.lt = t; this.la = Math.min(1, .46 * cl) / (.45 + .55 * cl);
-    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, .46 * cl); g.beginPath(); g.rect(884 * k, Y, W, h); g.clip(); g.drawImage(t, X, Y, w, h); g.restore();
+    g.save(); g.filter = `brightness(${(.45 + .55 * cl).toFixed(3)})`; if (Y > 0) g.drawImage(a, a.width * .3, 0, a.width * .7, 2, X + w * .3, 0, w * .7, Y + 1); if (Y + h < H) g.drawImage(a, 0, a.height - 3, a.width, 2, X, Y + h - 1, w, H - Y - h + 1); g.drawImage(a, X, Y, w, h); g.restore();
+    for (const [p, q] of [[Y, 0], [Y + h, H]]) if (p > 0 && p < H) { const l = g.createLinearGradient(0, p, 0, p + Math.sign(q - p) * 150 * k); l.addColorStop(0, 'rgba(5,3,5,0)'); l.addColorStop(1, 'rgba(5,3,5,.92)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = l; g.fillRect(X, Math.min(p, q), w, Math.abs(q - p)); g.globalCompositeOperation = 'source-over'; }
+    if (Y > 0) { const l = g.createLinearGradient(0, Y + 60 * k, 0, Y - 170 * k); l.addColorStop(0, 'rgba(4,4,6,0)'); l.addColorStop(1, 'rgba(4,4,6,.97)'); g.fillStyle = l; g.fillRect(0, 0, W, Y + 60 * k); }   // 세로 화면 위쪽은 처마 그늘로 잠김
+    const t = document.createElement('canvas'); t.width = b.width; t.height = b.height; const x = t.getContext('2d'); x.drawImage(b, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = `color-mix(in srgb, ${c1} 62%, #ffb27a)`; x.fillRect(0, 0, t.width, t.height);
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(a, 0, 0, t.width, t.height);   // 창밖에는 묻지 않게
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, .46 * cl); g.drawImage(t, X, Y, w, h); g.restore();
   },
-  /* 고양이: 꼬리와 숨. 이웃한 두 장을 섞어 부드럽게, 초당 15번까지만 다시 그림 */
-  cat(t) {
-    const c = this.ph && this.ph.c, e = this.cc; if (!c || !e) return; const n = this.CATN, f = Math.round((.5 - .5 * Math.cos(t * 1.05)) * (n - 1) * 4) / 4, i = Math.floor(f), m = t % 7.3, bl = m < .16 || (m > .34 && m < .46) ? 1 : 0; if (f === this.ci && bl === this.cb) return; this.ci = f; this.cb = bl;
-    const g = e.getContext('2d'), h = c.height / n; g.clearRect(0, 0, e.width, e.height); g.drawImage(c, 0, i * h, c.width, h, 0, 0, e.width, e.height); if (f > i) { g.globalAlpha = f - i; g.drawImage(c, 0, (i + 1) * h, c.width, h, 0, 0, e.width, e.height); g.globalAlpha = 1; }
-    if (bl) { const [bx, by, bw] = this.CATB, k = e.width / bw; for (const [x, y, r] of this.EYES) { g.fillStyle = '#171013'; g.beginPath(); g.ellipse((x - bx) * k, (y - by) * k, r * k * 1.25, r * k * 1.15, 0, 0, 7); g.fill(); g.strokeStyle = '#4a3026'; g.lineWidth = k * .5; g.beginPath(); g.arc((x - bx) * k, (y - by - r * .5) * k, r * k, .5, 2.6); g.stroke(); } }
-    if (this.lt) { const [bx, by, bw, bh] = this.CATB, [X, Y, W, H] = this.BOX, l = this.lt, p = l.width / W, q = l.height / H; g.globalCompositeOperation = 'lighter'; g.globalAlpha = this.la; g.drawImage(l, (bx - X) * p, (by - Y) * q, bw * p, bh * q, 0, 0, e.width, e.height); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  /* 노천탕: 김이 피어오르고 수면이 반짝임. 난간에는 빗방울이 튐. 작은 2D 캔버스라 가벼움 */
+  FX: [330, 330, 470, 480], TUB: [585, 690, 108, 29, -.09],
+  placeFx(vb) {
+    const [, y0, vw] = vb.split(' ').map(Number), k = innerWidth / vw, [x, y, w, h] = this.FX; let e = this.fx; if (!e) { e = this.fx = document.createElement('canvas'); e.id = 'roomFx'; const p = this.puff = document.createElement('canvas'); p.width = p.height = 96; const g = p.getContext('2d'), r = mulb(5);
+      for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() * 24, q = 12 + r() * 16, X = 48 + Math.cos(a) * d, Y = 48 + Math.sin(a) * d, l = g.createRadialGradient(X, Y, 0, X, Y, q); l.addColorStop(0, 'rgba(255,255,255,.13)'); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(0, 0, 96, 96); }
+      this.pf = Array.from({ length: 64 }, () => ({ u: r(), v: .055 + r() * .05, x: r() * 2 - 1, y: r() * 2 - 1, s: .7 + r() * .7, a: r() * 6.28, w: r() - .5 })); this.gl = Array.from({ length: 16 }, () => ({ a: r() * 6.28, d: Math.sqrt(r()) * .82, p: r() * 6.28, f: .5 + r() * 1.1, c: r() })); this.dr = Array.from({ length: 9 }, () => ({ u: r(), t: r() * 2 })); }
+    queueMicrotask(() => this.svg.before(e)); const d = Math.min(1.25, devicePixelRatio || 1); this.fk = k * d; e.width = Math.round(w * k * d); e.height = Math.round(h * k * d); e.style.cssText = `left:${x * k}px;top:${(y - y0) * k}px;width:${w * k}px;height:${h * k}px`; this.fxT = -1;
   },
-  placeCat(vb, cl) {
-    if (!this.ph || !this.ph.c) return; const [, y0, vw] = vb.split(' ').map(Number), k = innerWidth / vw, [x, y, w, h] = this.CATB; if (!this.cc) { this.cc = document.createElement('canvas'); this.cc.id = 'roomCat'; } queueMicrotask(() => this.svg.before(this.cc));   // 방 그림 캔버스가 들어간 뒤 그 위에
-    const e = this.cc, d = Math.min(2, devicePixelRatio || 1); e.width = Math.round(w * k * d); e.height = Math.round(h * k * d); e.style.cssText = `left:${x * k}px;top:${(y - y0) * k}px;width:${w * k}px;height:${h * k}px;filter:brightness(${(.45 + .55 * cl).toFixed(3)})`; this.ci = -1; this.cat(performance.now() / 1000);
+  fog(t, dt) {
+    const e = this.fx; if (!e || !this.ph) return; if (t - this.fxT < .045 && t >= this.fxT) return; const D = Math.min(.1, Math.max(0, t - this.fxT)); this.fxT = t; const g = e.getContext('2d'), k = this.fk, [fx, fy, fw, fh] = this.FX, [cx, cy, rx, ry, ro] = this.TUB, cr = Math.cos(ro), sr = Math.sin(ro), cl = Math.min(1.2, +settings.cityLight || 0);
+    const at = (a, b) => [cx + a * rx * cr - b * ry * sr, cy + a * rx * sr + b * ry * cr]; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, e.width, e.height); g.setTransform(k, 0, 0, k, -fx * k, -fy * k);
+    g.globalCompositeOperation = 'lighter'; for (const q of this.gl) { const s = Math.pow(Math.max(0, Math.sin(t * q.f + q.p)), 3), [x, y] = at(Math.cos(q.a) * q.d, Math.sin(q.a) * q.d); if (s < .03) continue; g.globalAlpha = s * .42 * cl; g.fillStyle = q.c < .45 ? '#ff9d92' : q.c < .75 ? '#ffc48a' : '#8fd6da'; g.beginPath(); g.ellipse(x + Math.sin(t * .7 + q.p) * 3, y, 5 + 6 * s, .8 + .5 * s, .12, 0, 7); g.fill(); }
+    if (settings.cityWx === 'rain') { g.fillStyle = '#cfe6ea'; for (const q of this.dr) { q.t += D * 2.2; if (q.t > 2) { q.t = 0; q.u = Math.random(); } if (q.t > .45) continue; const d = 5.2 + q.u * 3.1, x = 1200 - 5.1 * 900 / d, y = 360 + 1.55 * 900 / d, h = q.t * 9; g.globalAlpha = .38 * (1 - q.t / .45) * cl; for (const s of [-1, 1]) g.fillRect(x + s * h * .7, y - h * 1.1 + q.t * q.t * 14, .9, .9); } }
+    g.globalCompositeOperation = 'source-over'; for (const q of this.pf) { q.u += D * q.v; if (q.u > 1) { q.u -= 1; q.x = Math.random() * 2 - 1; q.y = Math.random() * 2 - 1; } const u = q.u, [x0, y0] = at(q.x * .75, q.y * .65), x = x0 + (Math.sin(t * .35 + q.a + u * 3) * 16 - 14) * u, y = y0 - u * 205, z = (34 + 70 * u) * q.s, a = Math.min(1, u * 3.6) * Math.pow(1 - u, 1.3) * .23 * (.55 + .45 * cl); g.globalAlpha = a; g.setTransform(k, 0, 0, k, (x - fx) * k, (y - fy) * k); g.rotate(q.a + t * q.w * .16); g.drawImage(this.puff, -z, -z * 1.15, z * 2, z * 2.3); }
+    g.globalAlpha = 1;
   },
   init() {
-    const s = this.svg = $('#cityScene .room'); $$('.scr', s).forEach((e, i) => { if (i % 5 === 0 || e.closest('.hp')) e.classList.add('lv'); });
+    const s = this.svg = $('#cityScene .room'); s.querySelectorAll('.catTail, .catBody, .catHead').forEach(e => e.remove()); $$('.scr', s).forEach((e, i) => { if (i % 5 === 0 || e.closest('.hp')) e.classList.add('lv'); });
     this.src = s.cloneNode(true); this.src.querySelectorAll(this.LIVE).forEach(e => e.remove());
   },
   want(ms = 250) { if (this.fail) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), ms); },
   async run() {
-    if (settings.theme !== 'city' || this.fail) return; if (!this.src) this.init(); if (this.ph === undefined) { this.svg.style.visibility = 'hidden'; await this.photo(); if (this.ph) this.src.querySelectorAll('.o3, .rims, .wlight, .dusk2').forEach(e => e.remove()); }
+    if (settings.theme !== 'city' || this.fail) return; if (!this.src) this.init(); if (this.ph === undefined) { this.svg.style.visibility = 'hidden'; await this.photo(); cityGL.key = ''; if (!this.ph) city.fit(); }
     const rs = document.documentElement.style, c = ['--c1', '--c2'].map(k => rs.getPropertyValue(k).trim() || getComputedStyle(document.documentElement).getPropertyValue(k).trim());
     const q = settings.cityQ || 'mid', d = Math.min(devicePixelRatio || 1, q === 'high' ? 2 : 1.5), W = Math.round(innerWidth * d), H = Math.round(innerHeight * d), vb = this.svg.getAttribute('viewBox'), cl = Math.min(1.4, +settings.cityLight || 0);
     const key = [W, H, vb, c, cl].join('|'); if (key === this.key) return; this.key = key; const n = ++this.seq;
     try {
+      let im = null; if (!this.ph) {
       const a = this.src.cloneNode(true); a.setAttribute('viewBox', vb); a.setAttribute('width', W); a.setAttribute('height', H); a.removeAttribute('class');
       a.setAttribute('style', `--c1:color-mix(in srgb, ${c[0]} 14%, #ff9a4c);--c2:color-mix(in srgb, ${c[1]} 10%, #e0703a);--hb:${c[1]}`);
-      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(a).replaceAll('__CL__', cl.toFixed(2))], { type: 'image/svg+xml' })), im = new Image(); im.src = url; await im.decode();
-      if (n !== this.seq) { URL.revokeObjectURL(url); return; }
-      const cv = document.createElement('canvas'); cv.className = 'rbk'; cv.width = W; cv.height = H; { const g = cv.getContext('2d'); if (this.ph) { const y0 = +vb.split(' ')[1], k = W / +vb.split(' ')[2]; g.save(); g.beginPath(); g.rect(0, 0, 884 * k, H); g.rect(884 * k, 0, 76 * k, Math.max(0, (96 - y0) * k)); g.clip(); g.drawImage(im, 0, 0, W, H); g.restore(); const cc = c[0]; this.paintRoom(g, W, H, vb, cc, cl); } else g.drawImage(im, 0, 0, W, H); } URL.revokeObjectURL(url); this.placeCat(vb, cl);
+      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(a).replaceAll('__CL__', cl.toFixed(2))], { type: 'image/svg+xml' })), i2 = new Image(); i2.src = url; try { await i2.decode(); } finally { URL.revokeObjectURL(url); } im = i2; }
+      if (n !== this.seq) return;
+      const cv = document.createElement('canvas'); cv.className = 'rbk'; cv.width = W; cv.height = H; { const g = cv.getContext('2d'); if (this.ph) { this.paintRoom(g, W, H, vb, c[0], cl); this.placeFx(vb); } else g.drawImage(im, 0, 0, W, H); }
       const old = this.cv; this.cv = cv; if (old) { cv.style.opacity = 0; old.after(cv); requestAnimationFrame(() => requestAnimationFrame(() => { cv.style.opacity = 1; setTimeout(() => { old.width = old.height = 0; old.remove(); }, 1300); })); } else { this.svg.before(cv); this.prune(); }
     } catch (e) { console.warn('[room] 굽기 실패, 원래 그림으로 표시', e && e.message); if (!this.cv) { this.fail = true; this.svg.innerHTML = this.svg.innerHTML.replaceAll('__CL__', '1'); } }
   },
@@ -4454,25 +4466,25 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
 
   /* ── 켜기 · 크기 ── */
   dpr() { const q = settings.cityQ || 'mid', d = devicePixelRatio || 1; return Math.max(.5, (q === 'high' ? Math.min(2, d) : q === 'low' ? Math.min(1, d) * .75 : Math.min(1.5, d)) * this.scale); },
-  /* ── 3D 도시(city3d.js): 품질 보통·높음에서만. 네온룸을 처음 열 때 불러오고, 안 되면 아래 평면 도시로 ── */
+  /* ── 창밖 도시(city3d.js): 네온룸을 처음 열 때 불러오고, 안 되면 정지 그림(city-flat)으로. 품질은 선명도만 바꿈 ── */
   c3: null, no3: false, try3: 0,
-  want3() { return !this.no3 && (settings.cityQ || 'mid') !== 'low'; },
+  want3() { return !this.no3; },
   dim3() {   // 픽셀 수에 상한을 둠: 큰 화면에서도 부담이 비슷하게
-    const hi = settings.cityQ === 'high', d = Math.min(hi ? 2 : 1.5, devicePixelRatio || 1), w = this.W * city.sc, h = innerHeight, cap = hi ? 3.6e6 : 1.75e6; return Math.min(d, Math.sqrt(cap / (w * h))) * this.scale; },
+    const q = settings.cityQ || 'mid', d = Math.min(q === 'high' ? 2 : q === 'low' ? 1 : 1.5, devicePixelRatio || 1), w = this.W * city.sc, h = innerHeight, cap = q === 'high' ? 3.6e6 : q === 'low' ? .7e6 : 1.75e6; return Math.min(d, Math.sqrt(cap / (w * h))) * this.scale; },
   async load3() {
     if (this.ld3) return; this.ld3 = true; let cv = $('#city3');
     try {
-      const go = (async () => { const m = await import('./city3d.js?v=57389b2f'); try { await Promise.race([Promise.all(['900 60px "Noto Sans KR"', '900 60px "Noto Sans JP"'].map(f => document.fonts.load(f, '電脳都市노래방カラオケ'))), new Promise(r => setTimeout(r, 1500))]); } catch { } const c = new m.City3D(cv); this.size3(c); await c.warm(); return c; })();
+      const go = (async () => { const m = await import('./city3d.js?v=88e1733a'); const c = new m.City3D(cv); this.size3(c); await Promise.all([c.load('88e1733a'), c.warm()]); return c; })();
       const c = await Promise.race([go, new Promise((_, j) => setTimeout(() => j(new Error('시간 초과')), 20000))]);
       cv.addEventListener('webglcontextlost', () => { if (this.c3 !== c) return; this.c3 = null; body.classList.remove('c3ok'); const n = cv.cloneNode(false); cv.replaceWith(n); if (++this.try3 > 2) this.off3(); else setTimeout(() => settings.theme === 'city' && this.want3() && this.load3(), 1500); });
       this.c3 = c; this.pc = null;
-    } catch (e) { console.warn('[city] 3D를 쓸 수 없어 평면 도시로 표시', e && e.message); this.ld3 = false; this.off3(); return; }
+    } catch (e) { console.warn('[city] 움직이는 도시를 쓸 수 없어 정지 그림으로 표시', e && e.message); this.ld3 = false; this.off3(); return; }
     this.ld3 = false; if (settings.theme === 'city') city.fit();
   },
-  off3() { this.no3 = true; this.scale = 1; this.key = ''; body.classList.remove('c3', 'c3ok'); if (settings.theme === 'city') setTimeout(() => city.fit(), 0); },
-  size3(c) { const d = this.dim3(), sc = city.sc; c.r.domElement.style.clipPath = `inset(${Math.max(0, (60 - city.y0) * sc).toFixed(0)}px 0 0 0)`; c.resize(Math.round(this.W * sc * d), Math.round(innerHeight * d), sc * d, city.y0, settings.cityQ === 'high' ? 4 : 2); },
+  off3() { this.no3 = true; body.classList.add('cflat'); this.scale = 1; this.key = ''; body.classList.remove('c3', 'c3ok'); if (settings.theme === 'city') setTimeout(() => city.fit(), 0); },
+  size3(c) { const d = this.dim3(), sc = city.sc; c.resize(Math.round(this.W * sc * d), Math.round(innerHeight * d), sc * d, city.y0, settings.cityQ === 'high' ? 4 : 2); },
   back3(dt, t) {
-    const s = settings; this.c3.frame(REDUCED ? 0 : dt, REDUCED ? 26 : t, { fog: +s.cityFog, light: +s.cityLight, den: s.cityDen ?? 1, cars: s.cityCars, koi: s.cityKoi, signs: s.citySigns, holo: s.skyHolo, still: REDUCED, avoid: s.showClock !== false || !body.classList.contains('no-lyrics'), NFL: this.NFL, NDEAD: this.NDEAD });
+    const s = settings; this.c3.frame(REDUCED ? 0 : dt, REDUCED ? 26 : t, { fog: +s.cityFog, light: +s.cityLight, den: s.cityDen ?? 1, cars: s.cityCars, koi: s.cityKoi, signs: s.citySigns, rain: s.cityWx === 'rain', still: REDUCED, avoid: s.showClock !== false || !body.classList.contains('no-lyrics'), NFL: this.NFL, NDEAD: this.NDEAD });
     if (!body.classList.contains('c3ok')) body.classList.add('c3ok');
   },
   /* 발코니 바닥에 비칠 빛: 3D 간판이 화면에 보이는 자리 그대로 */
@@ -4480,15 +4492,17 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
     const A = this.uA || (this.uA = new Float32Array(this.MAXL * 4)), C = this.uCc || (this.uCc = new Float32Array(this.MAXL * 4)); A.fill(0); C.fill(0); let n = 0;
     const put = (x, y, hw, hh, c, I) => { if (n >= this.MAXL || I <= 0) return; A.set([x, y, hw, hh], n * 4); C.set([c[0] * I, c[1] * I, c[2] * I, .22], n * 4); n++; };
     const a = (this.acc || [.6, .5, 1]).map(v => v * v), br = .88 + .12 * Math.sin(t * .9); put(822, 549, 60, 60, a, .44 * br); put(822, 690, 26, 5, a, .40 * br); put(966, 660, 22, 14, [1, .74, .46], .42 + .03 * Math.sin(t * 5.3) * Math.sin(t * 3.1));   // 스탠드·촛불이 바닥에 비친 빛
-    let m = 0; if (this.c3) for (const p of this.c3.project()) { put(...p); if (p[5] > m) m = p[5]; } this.hero = m; this.nL = n;
+    let m = 0; if (this.c3 && this.c3.project) for (const p of this.c3.project()) { put(...p); if (p[5] > m) m = p[5]; } this.hero = m; this.nL = n;
   },
+  /* 움직이는 도시를 못 쓸 때 보여 줄 정지 그림의 자리 */
+  flat() { if (!this.no3) return; const f = $('#cityFlat').style, sc = city.sc; f.backgroundImage = 'url(city-flat.webp?v=88e1733a)'; f.backgroundSize = `${900 * sc}px ${1230 * sc}px`; f.backgroundPosition = `0 ${(-120 - city.y0) * sc}px`; },
   fit() {
-    if (this.dead) return false;
+    this.flat(); if (this.dead) return false;
     try {
       const w3 = this.want3(); body.classList.toggle('c3', w3);
       if (!this.F) { this.F = this.make($('#cityFront'), false); this.sprB = new Float32Array(14e3 * 10); }
-      if (w3) {
-        if (this.c3) this.size3(this.c3); else this.load3();
+      if (w3 || roomBake.ph !== null) {
+        if (!w3) { } else if (this.c3) this.size3(this.c3); else this.load3();
         const sc = city.sc, d = this.dpr(), W = Math.round(this.W * sc * d), H = Math.round(innerHeight * d), key = ['3', W, H, city.y0.toFixed(1)].join();
         if (key !== this.key) { this.key = key; this.k = sc * d; this.w = W; this.h = H; this.y0 = city.y0; this.y1 = this.y0 + innerHeight / sc; const G = this.F; G.cv.width = W; G.cv.height = H; if (G.tL) G.gl.deleteTexture(G.tL); G.lw = Math.max(16, W >> 2); G.lh = Math.max(16, H >> 2) * 2; G.tL = this.tex(G.gl, null, false, G.lw, G.lh); }
         this.on = true; body.classList.add('cgl'); return true;
@@ -4505,7 +4519,7 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
       this.signs(); this.on = true; body.classList.add('cgl'); return true;
     } catch (err) { console.warn('[city] WebGL을 쓸 수 없어 기본 그림으로 표시', err.message); this.stop(); return false; }
   },
-  stop() { const was = this.on; this.on = false; this.dead = true; this.key = ''; body.classList.remove('cgl', 'c3', 'c3ok'); (this.sg || []).forEach(s => s.el.style.opacity = ''); if (was && settings.theme === 'city') setTimeout(() => city.fit(), 0); },
+  stop() { this.no3 = true; body.classList.add('cflat'); const was = this.on; this.on = false; this.dead = true; this.key = ''; body.classList.remove('cgl', 'c3', 'c3ok'); (this.sg || []).forEach(s => s.el.style.opacity = ''); if (was && settings.theme === 'city') setTimeout(() => city.fit(), 0); },
   accent() { const m = (document.documentElement.style.getPropertyValue('--c1') || '').match(/\d+/g); if (m) this.acc = m.slice(0, 3).map(v => v / 255); },
 
   /* ── 그리기 ── */
@@ -4543,7 +4557,7 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
   },
   weather(dt, t) {
     const rain = settings.cityWx === 'rain'; for (const p of city.parts) {
-      if (rain) { p.y += (.9 + p.z * 1.4) * dt; p.x -= (.9 + p.z * 1.4) * dt * .13; const L = 9 + p.z * 26, a = (.11 + p.z * p.z * .34) * (this.want3() ? 2.1 : 1); this.spr(p.x * 1056, this.y0 + p.y * (this.y1 - this.y0), -.2, .98, L, (.55 + p.z * .5) * (this.want3() ? 1.35 : 1), .55 * a, .72 * a, a, 0, 0, 1); }
+      if (rain) { p.y += (.9 + p.z * 1.4) * dt; p.x -= (.9 + p.z * 1.4) * dt * .19; const L = 9 + p.z * 26, a = (.11 + p.z * p.z * .34) * 1.1; this.spr(p.x * 1056, this.y0 + p.y * (this.y1 - this.y0), -.22, .975, L * 1.3, (.42 + p.z * .42), .60 * a, .72 * a, .78 * a, 0, 0, 1); }
       else { p.y += (.020 + p.z * .06) * dt; p.x += Math.sin(t * .6 + p.ph) * .00045 * (1 + p.z); const big = p.z > .9, r = big ? 6 + (p.z - .9) * 70 : 1.3 + p.z * 1.7, a = big ? .055 : .16 + p.z * .34; this.spr(p.x * 1056, this.y0 + p.y * (this.y1 - this.y0), 1, 0, r, r, .72 * a, .84 * a, a, 0, 0, big ? 2 : 0); }
       if (p.y > 1.05 || p.x < -.15 || p.x > 1.15) Object.assign(p, city.part(false)); }
   },
@@ -4580,16 +4594,17 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
   },
   frame(dt, t) {
     if (!this.on) return; if (!(this.fc = (this.fc || 0) + 1 & 31) || !this.acc) this.accent(); const T = t % 4000, B = this.B, F = this.F, w3 = this.want3(); if (F.gl.isContextLost()) return;
-    roomBake.cat(REDUCED ? 0 : t); if (w3) { if (this.c3) this.back3(dt, t); this.lights3(t); } else { if (B.gl.isContextLost()) return; this.lights(t, true);
+    roomBake.fog(REDUCED ? 0 : t); if (w3 || roomBake.ph !== null) { if (w3 && this.c3) this.back3(dt, t); if (roomBake.ph === null) this.lights3(t); } else { if (B.gl.isContextLost()) return; this.lights(t, true);
     this.field(B, T); { const P = B.main, gl = this.use(B, P, this.w, this.h); this.common(gl, P, 1 / this.k, T); this.bind(gl, P, [['uG', B.tG], ['uE', B.tE], ['uB', B.tB], ['uN', B.tN], ['uLt', B.tL]]); gl.disable(gl.BLEND); this.full(B, P); }
     this.sn = 0; this.cars(dt, t); { const f = this.flame; this.spr(554, 527, 0, -1, 13 + f * 5, 4.2, 1 * f, .46 * f, .12 * f, 0, .44, 0); this.spr(554, 530, 0, -1, 7, 2.6, 1, .8, .5, 0, .44, 0); this.spr(554, 524, 1, 0, 40, 34, .16 * f, .07 * f, .02, 0, .44, 0); } this.flush(B, true); }
-    this.field(F, T); { const P = F.main, gl = this.use(F, P, this.w, this.h); this.common(gl, P, 1 / this.k, T); this.bind(gl, P, [['uN', F.tN], ['uLt', F.tL]]); gl.uniform4fv(P.u.uL, this.uA); gl.uniform4fv(P.u.uC, this.uCc); gl.uniform1f(P.u.uWet, settings.cityWx === 'clear' ? .55 : 1); gl.uniform4f(P.u.uDk, 1, 0, 0, 0); gl.disable(gl.BLEND); this.full(F, P); }
-    if (!w3) this.drawKoi(T); this.sn = 0; this.weather(dt, t); this.flush(F, false);
+    if (roomBake.ph !== null) { F.gl.bindFramebuffer(F.gl.FRAMEBUFFER, null); F.gl.viewport(0, 0, this.w, this.h); F.gl.clearColor(0, 0, 0, 0); F.gl.clear(F.gl.COLOR_BUFFER_BIT); }   // 테라스 바닥은 방 그림에 있음
+    else { this.field(F, T); const P = F.main, gl = this.use(F, P, this.w, this.h); this.common(gl, P, 1 / this.k, T); this.bind(gl, P, [['uN', F.tN], ['uLt', F.tL]]); gl.uniform4fv(P.u.uL, this.uA); gl.uniform4fv(P.u.uC, this.uCc); gl.uniform1f(P.u.uWet, settings.cityWx === 'clear' ? .55 : 1); gl.uniform4f(P.u.uDk, 1, 0, 0, 0); gl.disable(gl.BLEND); this.full(F, P); }
+    if (!w3 && roomBake.ph === null) this.drawKoi(T); this.sn = 0; this.weather(dt, t); this.flush(F, false);
     /* 난간에 맺힌 빛: 가까운 간판 밝기를 따라감 */
-    const m = !w3 && this.sg.find(s => /電脳都市/.test(s.el.textContent)), rv = Math.round((w3 ? Math.min(1, this.hero || 0) : m ? m.o : 1) * 20) / 20; if (rv !== this.rv) { this.rv = rv; $$('#cityScene .railHi').forEach(e => e.style.opacity = .35 + .65 * rv); }
+    const m = !w3 && (this.sg || []).find(s => /電脳都市/.test(s.el.textContent)), rv = Math.round((w3 ? Math.min(1, this.hero || 0) : m ? m.o : 1) * 20) / 20; if (rv !== this.rv) { this.rv = rv; $$('#cityScene .railHi').forEach(e => e.style.opacity = .35 + .65 * rv); }
   },
   /* 너무 느리면 그리는 크기를 한 단계씩 줄임 (30fps 유지) */
-  pace(ms) { if (!this.auto || !this.on || document.hidden || ms > 1500 || (this.want3() && !this.c3)) return; const P = this.pc || (this.pc = { s: 0, n: 0 }); P.s += ms; if (++P.n < 75 && P.s < 4000) return; const av = P.s / P.n; P.s = P.n = 0; if (av > 43 && this.scale > .5) { this.scale = Math.max(.5, this.scale * .82); city.fit(); } else if (av > 60 && this.c3 && this.want3()) { this.off3(); toast('3D 도시가 이 기기에는 무거워서 가벼운 도시로 바꿨어요'); } },
+  pace(ms) { if (!this.auto || !this.on || document.hidden || ms > 1500 || (this.want3() && !this.c3)) return; const P = this.pc || (this.pc = { s: 0, n: 0 }); P.s += ms; if (++P.n < 75 && P.s < 4000) return; const av = P.s / P.n; P.s = P.n = 0; if (av > 43 && this.scale > .5) { this.scale = Math.max(.5, this.scale * .82); city.fit(); } else if (av > 60 && this.c3 && this.want3()) { this.off3(); toast('이 기기에는 무거워서 창밖을 정지 그림으로 바꿨어요'); } },
 };
 const city = {
   PYR: `<svg viewBox="0 0 1000 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" style="opacity:.58;filter:blur(1.6px)"><defs><radialGradient id="pyG"><stop offset="0" stop-color="#ffd59a" stop-opacity=".6"/><stop offset="1" stop-color="#ffd59a" stop-opacity="0"/></radialGradient></defs><ellipse cx="640" cy="386" rx="110" ry="46" fill="url(#pyG)"/><rect x="380" y="726" width="520" height="34" fill="#0d2240"/><rect x="400" y="738" width="3" height="2" fill="#9fdcff" opacity="0.25"/><rect x="424" y="738" width="3" height="2" fill="#9fdcff" opacity="0.67"/><rect x="448" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.68"/><rect x="464" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.30"/><rect x="520" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.34"/><rect x="528" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.65"/><rect x="568" y="738" width="3" height="2" fill="#9fdcff" opacity="0.65"/><rect x="584" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.63"/><rect x="592" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.44"/><rect x="608" y="738" width="3" height="2" fill="#9fdcff" opacity="0.25"/><rect x="624" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.40"/><rect x="640" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.48"/><rect x="664" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.43"/><rect x="680" y="738" width="3" height="2" fill="#9fdcff" opacity="0.32"/><rect x="704" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.50"/><rect x="720" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.58"/><rect x="736" y="738" width="3" height="2" fill="#9fdcff" opacity="0.43"/><rect x="752" y="738" width="3" height="2" fill="#9fdcff" opacity="0.27"/><rect x="792" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.30"/><rect x="816" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.69"/><rect x="832" y="738" width="3" height="2" fill="#9fdcff" opacity="0.40"/><rect x="848" y="738" width="3" height="2" fill="#ffcf8a" opacity="0.37"/><rect x="872" y="738" width="3" height="2" fill="#9fdcff" opacity="0.60"/><rect x="880" y="738" width="3" height="2" fill="#9fdcff" opacity="0.61"/><rect x="380" y="726" width="520" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="402" y="692" width="476" height="34" fill="#0d2240"/><rect x="414" y="704" width="3" height="2" fill="#9fdcff" opacity="0.28"/><rect x="430" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.48"/><rect x="454" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.33"/><rect x="470" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.67"/><rect x="486" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.69"/><rect x="502" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.45"/><rect x="518" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.68"/><rect x="534" y="704" width="3" height="2" fill="#9fdcff" opacity="0.37"/><rect x="558" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.28"/><rect x="606" y="704" width="3" height="2" fill="#9fdcff" opacity="0.37"/><rect x="646" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.33"/><rect x="662" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.64"/><rect x="670" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.46"/><rect x="694" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.52"/><rect x="702" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.67"/><rect x="710" y="704" width="3" height="2" fill="#9fdcff" opacity="0.65"/><rect x="750" y="704" width="3" height="2" fill="#9fdcff" opacity="0.51"/><rect x="766" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.57"/><rect x="774" y="704" width="3" height="2" fill="#9fdcff" opacity="0.47"/><rect x="782" y="704" width="3" height="2" fill="#9fdcff" opacity="0.58"/><rect x="798" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.65"/><rect x="806" y="704" width="3" height="2" fill="#9fdcff" opacity="0.51"/><rect x="822" y="704" width="3" height="2" fill="#9fdcff" opacity="0.52"/><rect x="854" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.27"/><rect x="870" y="704" width="3" height="2" fill="#ffcf8a" opacity="0.41"/><rect x="402" y="692" width="476" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="424" y="658" width="432" height="34" fill="#0d2240"/><rect x="444" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.40"/><rect x="460" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.52"/><rect x="492" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.55"/><rect x="508" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.30"/><rect x="516" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.67"/><rect x="580" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.59"/><rect x="596" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.67"/><rect x="604" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.48"/><rect x="668" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.61"/><rect x="732" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.45"/><rect x="788" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.46"/><rect x="820" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.28"/><rect x="828" y="670" width="3" height="2" fill="#ffcf8a" opacity="0.49"/><rect x="836" y="670" width="3" height="2" fill="#9fdcff" opacity="0.41"/><rect x="424" y="658" width="432" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="446" y="624" width="388" height="34" fill="#0d2240"/><rect x="458" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.68"/><rect x="514" y="636" width="3" height="2" fill="#9fdcff" opacity="0.50"/><rect x="562" y="636" width="3" height="2" fill="#9fdcff" opacity="0.25"/><rect x="578" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.25"/><rect x="594" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.40"/><rect x="690" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.51"/><rect x="714" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.25"/><rect x="730" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.49"/><rect x="762" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.31"/><rect x="786" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.32"/><rect x="810" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.67"/><rect x="818" y="636" width="3" height="2" fill="#ffcf8a" opacity="0.49"/><rect x="446" y="624" width="388" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="468" y="590" width="344" height="34" fill="#0d2240"/><rect x="504" y="602" width="3" height="2" fill="#ffcf8a" opacity="0.35"/><rect x="512" y="602" width="3" height="2" fill="#9fdcff" opacity="0.51"/><rect x="520" y="602" width="3" height="2" fill="#9fdcff" opacity="0.70"/><rect x="552" y="602" width="3" height="2" fill="#ffcf8a" opacity="0.65"/><rect x="576" y="602" width="3" height="2" fill="#ffcf8a" opacity="0.66"/><rect x="592" y="602" width="3" height="2" fill="#ffcf8a" opacity="0.37"/><rect x="600" y="602" width="3" height="2" fill="#ffcf8a" opacity="0.69"/><rect x="608" y="602" width="3" height="2" fill="#9fdcff" opacity="0.26"/><rect x="632" y="602" width="3" height="2" fill="#ffcf8a" opacity="0.26"/><rect x="704" y="602" width="3" height="2" fill="#ffcf8a" opacity="0.45"/><rect x="720" y="602" width="3" height="2" fill="#ffcf8a" opacity="0.63"/><rect x="468" y="590" width="344" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="490" y="556" width="300" height="34" fill="#0d2240"/><rect x="494" y="568" width="3" height="2" fill="#ffcf8a" opacity="0.31"/><rect x="558" y="568" width="3" height="2" fill="#ffcf8a" opacity="0.53"/><rect x="582" y="568" width="3" height="2" fill="#ffcf8a" opacity="0.58"/><rect x="614" y="568" width="3" height="2" fill="#ffcf8a" opacity="0.34"/><rect x="630" y="568" width="3" height="2" fill="#ffcf8a" opacity="0.35"/><rect x="638" y="568" width="3" height="2" fill="#9fdcff" opacity="0.44"/><rect x="646" y="568" width="3" height="2" fill="#9fdcff" opacity="0.41"/><rect x="662" y="568" width="3" height="2" fill="#9fdcff" opacity="0.26"/><rect x="678" y="568" width="3" height="2" fill="#ffcf8a" opacity="0.34"/><rect x="686" y="568" width="3" height="2" fill="#9fdcff" opacity="0.45"/><rect x="718" y="568" width="3" height="2" fill="#ffcf8a" opacity="0.57"/><rect x="734" y="568" width="3" height="2" fill="#9fdcff" opacity="0.32"/><rect x="766" y="568" width="3" height="2" fill="#9fdcff" opacity="0.41"/><rect x="490" y="556" width="300" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="512" y="522" width="256" height="34" fill="#0d2240"/><rect x="516" y="534" width="3" height="2" fill="#9fdcff" opacity="0.39"/><rect x="532" y="534" width="3" height="2" fill="#9fdcff" opacity="0.44"/><rect x="548" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.62"/><rect x="564" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.41"/><rect x="612" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.61"/><rect x="636" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.29"/><rect x="644" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.69"/><rect x="668" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.36"/><rect x="700" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.52"/><rect x="716" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.69"/><rect x="724" y="534" width="3" height="2" fill="#9fdcff" opacity="0.55"/><rect x="732" y="534" width="3" height="2" fill="#9fdcff" opacity="0.44"/><rect x="740" y="534" width="3" height="2" fill="#ffcf8a" opacity="0.46"/><rect x="512" y="522" width="256" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="534" y="488" width="212" height="34" fill="#0d2240"/><rect x="610" y="500" width="3" height="2" fill="#ffcf8a" opacity="0.59"/><rect x="642" y="500" width="3" height="2" fill="#9fdcff" opacity="0.52"/><rect x="682" y="500" width="3" height="2" fill="#9fdcff" opacity="0.26"/><rect x="690" y="500" width="3" height="2" fill="#9fdcff" opacity="0.51"/><rect x="714" y="500" width="3" height="2" fill="#9fdcff" opacity="0.33"/><rect x="722" y="500" width="3" height="2" fill="#ffcf8a" opacity="0.48"/><rect x="534" y="488" width="212" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="556" y="454" width="168" height="34" fill="#0d2240"/><rect x="584" y="466" width="3" height="2" fill="#ffcf8a" opacity="0.56"/><rect x="648" y="466" width="3" height="2" fill="#ffcf8a" opacity="0.52"/><rect x="664" y="466" width="3" height="2" fill="#ffcf8a" opacity="0.35"/><rect x="672" y="466" width="3" height="2" fill="#ffcf8a" opacity="0.45"/><rect x="680" y="466" width="3" height="2" fill="#ffcf8a" opacity="0.32"/><rect x="696" y="466" width="3" height="2" fill="#ffcf8a" opacity="0.29"/><rect x="556" y="454" width="168" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="578" y="420" width="124" height="34" fill="#0d2240"/><rect x="582" y="432" width="3" height="2" fill="#ffcf8a" opacity="0.65"/><rect x="606" y="432" width="3" height="2" fill="#ffcf8a" opacity="0.37"/><rect x="622" y="432" width="3" height="2" fill="#ffcf8a" opacity="0.36"/><rect x="638" y="432" width="3" height="2" fill="#9fdcff" opacity="0.56"/><rect x="654" y="432" width="3" height="2" fill="#9fdcff" opacity="0.49"/><rect x="678" y="432" width="3" height="2" fill="#ffcf8a" opacity="0.43"/><rect x="686" y="432" width="3" height="2" fill="#ffcf8a" opacity="0.69"/><rect x="578" y="420" width="124" height="1.5" fill="#3a6aa0" opacity=".5"/><rect x="600" y="386" width="80" height="34" fill="#0d2240"/><rect x="604" y="398" width="3" height="2" fill="#ffcf8a" opacity="0.52"/><rect x="628" y="398" width="3" height="2" fill="#ffcf8a" opacity="0.61"/><rect x="660" y="398" width="3" height="2" fill="#ffcf8a" opacity="0.61"/><rect x="668" y="398" width="3" height="2" fill="#9fdcff" opacity="0.67"/><rect x="600" y="386" width="80" height="1.5" fill="#3a6aa0" opacity=".5"/><path d="M380 760L640 386L900 760Z" fill="none" stroke="#5a8ac0" stroke-width=".8" opacity=".35"/></svg>`,
@@ -4641,7 +4656,7 @@ const city = {
   layout() { const sc = innerWidth / 1600, vh = innerHeight / sc, y0 = (900 - vh) * (vh < 900 ? .5 : .45); this.sc = sc; this.y0 = y0;
     $('#cityScene .room').setAttribute('viewBox', `0 ${y0.toFixed(1)} 1600 ${vh.toFixed(1)}`); roomBake.want(60); { const h = $('#cityScene .holo2').style; h.left = (720 * sc).toFixed(1) + 'px'; h.top = ((226 - y0) * sc).toFixed(1) + 'px'; h.width = (146 * sc).toFixed(1) + 'px'; }
     $$('#cityScene .sv').forEach(e => e.style.transform = `translate(0,${(-y0 * sc).toFixed(1)}px) scale(${sc})`); },
-  fit() { this.layout(); if (cityGL.fit()) return;   // WebGL이 되면 여기서 끝. 아래는 WebGL을 못 쓰는 브라우저용 예전 그림
+  fit() { this.layout(); if (cityGL.fit()) return; cityGL.flat();   // WebGL이 되면 여기서 끝. 아래는 WebGL을 못 쓰는 브라우저용 예전 그림
     const c = $('#cityWeather'), d = settings.cityQ === 'high' ? Math.min(1.5, devicePixelRatio || 1) : 1; c.width = innerWidth * d; c.height = innerHeight * d; this.ctx = c.getContext('2d'); this.k = d;
     this.layout(); const v = $('#cityV').getBoundingClientRect(); skyPaint.all(v.width, v.height, d); facPaint.all(); this.tc = [...$$('#cityV .trc')]; this.tc.forEach(t => { t.width = v.width * d; t.height = v.height * d; }); cityFx.fit(d); },
   start() {
@@ -5309,7 +5324,7 @@ const bindCheck = (id, key, after) => $(id).onchange = e => { settings[key] = e.
 bindCheck('#cArm', 'arm'); bindCheck('#cCap', 'cap'); bindCheck('#cPlCov', 'plCov', () => lists.markNow(false)); bindCheck('#cPlNear', 'plNear', () => lists.markNow(false));
 const bindSeg = (id, key, after) => $(id).onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v == null) return;
   settings[key] = isNaN(+v) ? v : +v; saveSettings(); syncSettingsUI(); applyVisualSettings(); after && after(); };
-bindSeg('#segCityWx', 'cityWx', () => city.start()); bindSeg('#segCityQ', 'cityQ', () => { cityGL.scale = 1; cityGL.no3 = false; cityGL.pc = null; city.start(); city.fit(); applyLyrStyle(); }); bindCheck('#cCityKoi', 'cityKoi', () => city.quality());
+bindSeg('#segCityWx', 'cityWx', () => city.start()); bindSeg('#segCityQ', 'cityQ', () => { cityGL.scale = 1; cityGL.no3 = false; body.classList.remove('cflat'); cityGL.pc = null; city.start(); city.fit(); applyLyrStyle(); }); bindCheck('#cCityKoi', 'cityKoi', () => city.quality());
 bindRange('#rCityLight', 'cityLight', () => city.quality()); bindRange('#rCityDen', 'cityDen'); bindRange('#rCityFog', 'cityFog', () => city.quality()); bindRange('#rCityAmt', 'cityAmt', () => city.start()); bindCheck('#cCityCars', 'cityCars', () => city.start()); bindCheck('#cSkyHolo', 'skyHolo', () => city.start()); bindCheck('#cSigns', 'citySigns', () => city.start());
 bindRange('#rCarSpd', 'carSpd'); bindSeg('#segVfd', 'carVfd'); bindSeg('#segLamp', 'carLamp');
 bindSeg('#segNeon', 'jbNeon'); bindCheck('#cBubbles', 'jbBubbles'); bindCheck('#cBulbs', 'jbBulbs');
