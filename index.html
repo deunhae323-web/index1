@@ -4089,7 +4089,7 @@ const roomBake = {
   /* 3D로 모델링해 빛을 계산한 테라스와 방. room=장면 전체(창밖은 투명), room-light=앨범 색을 입힐 빛. 못 불러오면 SVG 방으로 */
   BOX: [0, -120, 1600, 1230], CAND: [[1475, 712.4, 1], [1508, 741.9, .85], [1558, 709.1, 1], [1558, 574.3, .85], [927, 640.2, .75], [944, 661.9, .62]], ph: undefined,
   async photo() {
-    if (this.ph !== undefined) return this.ph; const ld = async f => { const im = new Image(); im.src = f + '?v=88e1733a'; await im.decode(); return im; };
+    if (this.ph !== undefined) return this.ph; const ld = async f => { const im = new Image(); im.src = f + '?v=653580e5'; await im.decode(); return im; };
     try { const [a, b] = await Promise.race([Promise.all([ld('room.webp'), ld('room-light.webp')]), new Promise((_, j) => setTimeout(() => j(new Error('시간 초과')), 15000))]); this.ph = { a, b }; body.classList.add('rmph'); } catch (e) { console.warn('[room] 방 그림을 못 불러와 SVG로 표시', e && e.message); this.ph = null; }
     this.svg.style.visibility = ''; return this.ph;
   },
@@ -4104,11 +4104,11 @@ const roomBake = {
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, .46 * cl); g.drawImage(t, X, Y, w, h); g.restore();
   },
   /* 노천탕: 김이 피어오르고 수면이 반짝임. 난간에는 빗방울이 튐. 작은 2D 캔버스라 가벼움 */
-  FX: [330, 330, 470, 480], TUB: [585, 690, 108, 29, -.09],
+  FX: [380, 330, 450, 480], TUB: [591, 709, 88, 30, 0],
   placeFx(vb) {
-    const [, y0, vw] = vb.split(' ').map(Number), k = innerWidth / vw, [x, y, w, h] = this.FX; let e = this.fx; if (!e) { e = this.fx = document.createElement('canvas'); e.id = 'roomFx'; const p = this.puff = document.createElement('canvas'); p.width = p.height = 96; const g = p.getContext('2d'), r = mulb(5);
-      for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() * 24, q = 12 + r() * 16, X = 48 + Math.cos(a) * d, Y = 48 + Math.sin(a) * d, l = g.createRadialGradient(X, Y, 0, X, Y, q); l.addColorStop(0, 'rgba(255,255,255,.13)'); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(0, 0, 96, 96); }
-      this.pf = Array.from({ length: 64 }, () => ({ u: r(), v: .055 + r() * .05, x: r() * 2 - 1, y: r() * 2 - 1, s: .7 + r() * .7, a: r() * 6.28, w: r() - .5 })); this.gl = Array.from({ length: 16 }, () => ({ a: r() * 6.28, d: Math.sqrt(r()) * .82, p: r() * 6.28, f: .5 + r() * 1.1, c: r() })); this.dr = Array.from({ length: 9 }, () => ({ u: r(), t: r() * 2 })); }
+    const [, y0, vw] = vb.split(' ').map(Number), k = innerWidth / vw, [x, y, w, h] = this.FX; let e = this.fx; if (!e) { e = this.fx = document.createElement('canvas'); e.id = 'roomFx'; const p = this.puff = document.createElement('canvas'); p.width = p.height = 96; const r = mulb(5), N = 96; p.width = N * 4; p.height = N * 2; const g = p.getContext('2d'), im = g.createImageData(N * 4, N * 2), G = Array.from({ length: 1024 }, r), vn = (x, y, o) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, f = u * u * (3 - 2 * u), h = v * v * (3 - 2 * v), q = (m, n) => G[((m & 31) + (n & 31) * 32 + o * 97) & 1023]; return (q(a, b) * (1 - f) + q(a + 1, b) * f) * (1 - h) + (q(a, b + 1) * (1 - f) + q(a + 1, b + 1) * f) * h; };
+      for (let k = 0; k < 8; k++) { const ox = k % 4 * N, oy = (k >> 2) * N, c = k < 4 ? [255, 232, 212] : [224, 232, 240]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = x / N * 2 - 1, Y = y / N * 2 - 1, w = vn(x * .045 + 3, y * .045, k) * 1.5, n = vn(x * .055 + w, y * .038 + w, k + 9) * .58 + vn(x * .12 + w * 2, y * .085, k + 17) * .28 + vn(x * .25, y * .2, k + 5) * .14, d = Math.max(0, 1 - X * X - Y * Y), a = Math.min(1, Math.max(0, n * 1.9 - .52)) * d * d, z = ((oy + y) * N * 4 + ox + x) * 4; im.data[z] = c[0]; im.data[z + 1] = c[1]; im.data[z + 2] = c[2]; im.data[z + 3] = a * 235; } } g.putImageData(im, 0, 0);
+      this.pf = Array.from({ length: 84 }, (_, i) => ({ u: r(), v: i % 3 ? .060 + r() * .05 : .10 + r() * .05, lo: i % 3 === 0, x: r() * 2 - 1, y: r() * 2 - 1, s: .75 + r() * .6, a: r() * 6.28, w: r() - .5, k: i % 4 })); this.gl = Array.from({ length: 16 }, () => ({ a: r() * 6.28, d: Math.sqrt(r()) * .82, p: r() * 6.28, f: .5 + r() * 1.1, c: r() })); this.dr = Array.from({ length: 9 }, () => ({ u: r(), t: r() * 2 })); }
     queueMicrotask(() => this.svg.before(e)); const d = Math.min(1.25, devicePixelRatio || 1); this.fk = k * d; e.width = Math.round(w * k * d); e.height = Math.round(h * k * d); e.style.cssText = `left:${x * k}px;top:${(y - y0) * k}px;width:${w * k}px;height:${h * k}px`; this.fxT = -1;
   },
   fog(t, dt) {
@@ -4116,7 +4116,13 @@ const roomBake = {
     const at = (a, b) => [cx + a * rx * cr - b * ry * sr, cy + a * rx * sr + b * ry * cr]; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, e.width, e.height); g.setTransform(k, 0, 0, k, -fx * k, -fy * k);
     g.globalCompositeOperation = 'lighter'; for (const q of this.gl) { const s = Math.pow(Math.max(0, Math.sin(t * q.f + q.p)), 3), [x, y] = at(Math.cos(q.a) * q.d, Math.sin(q.a) * q.d); if (s < .03) continue; g.globalAlpha = s * .42 * cl; g.fillStyle = q.c < .45 ? '#ff9d92' : q.c < .75 ? '#ffc48a' : '#8fd6da'; g.beginPath(); g.ellipse(x + Math.sin(t * .7 + q.p) * 3, y, 5 + 6 * s, .8 + .5 * s, .12, 0, 7); g.fill(); }
     if (settings.cityWx === 'rain') { g.fillStyle = '#cfe6ea'; for (const q of this.dr) { q.t += D * 2.2; if (q.t > 2) { q.t = 0; q.u = Math.random(); } if (q.t > .45) continue; const d = 5.2 + q.u * 3.1, x = 1200 - 5.1 * 900 / d, y = 360 + 1.55 * 900 / d, h = q.t * 9; g.globalAlpha = .38 * (1 - q.t / .45) * cl; for (const s of [-1, 1]) g.fillRect(x + s * h * .7, y - h * 1.1 + q.t * q.t * 14, .9, .9); } }
-    g.globalCompositeOperation = 'source-over'; for (const q of this.pf) { q.u += D * q.v; if (q.u > 1) { q.u -= 1; q.x = Math.random() * 2 - 1; q.y = Math.random() * 2 - 1; } const u = q.u, [x0, y0] = at(q.x * .75, q.y * .65), x = x0 + (Math.sin(t * .35 + q.a + u * 3) * 16 - 14) * u, y = y0 - u * 205, z = (34 + 70 * u) * q.s, a = Math.min(1, u * 3.6) * Math.pow(1 - u, 1.3) * .23 * (.55 + .45 * cl); g.globalAlpha = a; g.setTransform(k, 0, 0, k, (x - fx) * k, (y - fy) * k); g.rotate(q.a + t * q.w * .16); g.drawImage(this.puff, -z, -z * 1.15, z * 2, z * 2.3); }
+    /* lo = 수면을 덮고 도는 낮은 김, 나머지 = 위로 피어오르는 김. 뒤쪽 것부터 그림 */
+    g.globalCompositeOperation = 'source-over'; const N = 96, L = .5 + .5 * cl; for (const back of [1, 0]) for (const q of this.pf) {
+      if (back) { q.u += D * q.v; if (q.u > 1) { q.u -= 1; q.x = Math.random() * 2 - 1; q.y = Math.random() * 2 - 1; } } if ((q.y < 0 ? 1 : 0) !== back) continue; const u = q.u, [x0, y0] = at(q.x * .86 * Math.sqrt(1 - q.y * q.y * .8), q.y * .8); let x, y, z, a, sy;
+      if (q.lo) { x = x0 + Math.sin(t * .4 + q.a) * 12 + (u - .5) * 26; y = y0 - 6 - u * 24; z = (38 + 22 * u) * q.s; sy = .52; a = Math.sin(u * 3.14159) * .50; }
+      else { const c = Math.sin(t * .42 + q.a + u * 4.2) * (6 + 22 * u) - 26 * u * u; x = x0 * (1 - .25 * u) + cx * .25 * u + c; y = y0 - 8 - Math.pow(u, .85) * 285; z = (26 + 62 * u) * q.s; sy = 1.5; a = Math.min(1, u * 5) * Math.pow(1 - u, 1.25) * .62; }
+      g.setTransform(k, 0, 0, k, (x - fx) * k, (y - fy) * k); g.rotate(q.lo ? Math.sin(q.a) * .2 : Math.sin(q.a + t * q.w * .5) * .5); const m = Math.min(1, u * 1.6) * (q.lo ? .25 : 1);
+      for (const [row, f] of [[0, 1 - m], [1, m]]) if (f > .02) { g.globalAlpha = a * f * L; g.drawImage(this.puff, q.k * N, row * N, N, N, -z, -z * sy, z * 2, z * 2 * sy); } }
     g.globalAlpha = 1;
   },
   init() {
@@ -4474,7 +4480,7 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
   async load3() {
     if (this.ld3) return; this.ld3 = true; let cv = $('#city3');
     try {
-      const go = (async () => { const m = await import('./city3d.js?v=88e1733a'); const c = new m.City3D(cv); this.size3(c); await Promise.all([c.load('88e1733a'), c.warm()]); return c; })();
+      const go = (async () => { const m = await import('./city3d.js?v=653580e5'); const c = new m.City3D(cv); this.size3(c); await Promise.all([c.load('653580e5'), c.warm()]); return c; })();
       const c = await Promise.race([go, new Promise((_, j) => setTimeout(() => j(new Error('시간 초과')), 20000))]);
       cv.addEventListener('webglcontextlost', () => { if (this.c3 !== c) return; this.c3 = null; body.classList.remove('c3ok'); const n = cv.cloneNode(false); cv.replaceWith(n); if (++this.try3 > 2) this.off3(); else setTimeout(() => settings.theme === 'city' && this.want3() && this.load3(), 1500); });
       this.c3 = c; this.pc = null;
@@ -4495,7 +4501,7 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
     let m = 0; if (this.c3 && this.c3.project) for (const p of this.c3.project()) { put(...p); if (p[5] > m) m = p[5]; } this.hero = m; this.nL = n;
   },
   /* 움직이는 도시를 못 쓸 때 보여 줄 정지 그림의 자리 */
-  flat() { if (!this.no3) return; const f = $('#cityFlat').style, sc = city.sc; f.backgroundImage = 'url(city-flat.webp?v=88e1733a)'; f.backgroundSize = `${900 * sc}px ${1230 * sc}px`; f.backgroundPosition = `0 ${(-120 - city.y0) * sc}px`; },
+  flat() { if (!this.no3) return; const f = $('#cityFlat').style, sc = city.sc; f.backgroundImage = 'url(city-flat.webp?v=653580e5)'; f.backgroundSize = `${900 * sc}px ${1230 * sc}px`; f.backgroundPosition = `0 ${(-120 - city.y0) * sc}px`; },
   fit() {
     this.flat(); if (this.dead) return false;
     try {
