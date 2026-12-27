@@ -257,6 +257,28 @@ body.playing #lp .tonearm { transform: rotate(21deg); }
 #cd .glare { position: absolute; inset: 0; border-radius: 1vmin; pointer-events: none;
   background: linear-gradient(115deg, transparent 20%, rgba(255,255,255,.16) 28%, transparent 36%, transparent 62%, rgba(255,255,255,.08) 68%, transparent 74%); }
 
+/* ── 3D로 굽은 LP·CD: 조명·반사는 멈춰 있고 커버만 그 밑에서 돎. 그림을 못 불러오면 위의 CSS 버전으로 ── */
+#lp, #cd { transition: opacity .6s ease; }
+.visual.r3w { opacity: 0; }
+.r3 { display: none; pointer-events: none; }
+.r3on .r3 { display: block; position: absolute; background: center / 100% 100% no-repeat; }
+.r3 .tint, .r3.tint { background: var(--c1); -webkit-mask: center / 100% 100% no-repeat; mask: center / 100% 100% no-repeat; }
+.r3 .tint { position: absolute; inset: 0; } .r3.t2, .r3 .t2 { background: var(--c2); }
+#lp.r3on .shadow { inset: 0; box-shadow: 0 2.6vmin 6vmin 1vmin rgba(0,0,0,.42), 0 .8vmin 1.8vmin .4vmin rgba(0,0,0,.38); }
+#lp.r3on .vinyl { background: none; } #lp.r3on .vinyl::after, #lp.r3on .hole, #lp.r3on .sheen { display: none; }
+#lp.r3on .label { inset: 33.2%; box-shadow: none; }
+#lp .body3, #lp .warp3, #lp > .tint { inset: -5%; } #lp .warp3 { opacity: 0; } #lp .dust3 { inset: 0; opacity: .34; }
+#lp.r3on .tonearm { right: auto; left: 89.5%; top: -14.6%; width: 35%; height: 105%; transform-origin: 50% 17.143%; filter: none; pointer-events: none; }
+#lp.r3on .tonearm > :not(.r3) { display: none; } #lp .arm3 { inset: 0; }
+body:not(.playing) #lp.r3on .tonearm { transform: rotate(3deg); }
+body.playing #lp.r3on .tonearm { transform: rotate(23.3deg); }
+#cd.r3on { aspect-ratio: 2.84 / 2.5; }
+#cd.r3on .case { overflow: visible; background: none; border: 0; border-radius: .5vmin; box-shadow: 0 2.8vmin 6.5vmin rgba(0,0,0,.42), 0 .8vmin 1.8vmin rgba(0,0,0,.34); }
+#cd.r3on .case > :is(.tray, .rainbow, .hinge, .glare):not(.r3), #cd.r3on .hole { display: none; }
+#cd.r3on .disc { left: 53.52%; width: 82.4%; background: none; box-shadow: none; }
+#cd.r3on .print { -webkit-mask-image: none; mask-image: none; }
+#cd .body3, #cd .case > .tint { inset: -2%; } #cd .rain3 { left: 53.52%; top: 50%; width: 84.5%; aspect-ratio: 1; translate: -50% -50%; opacity: var(--rainbow, .85); }
+
 /* 포스터 */
 #poster { width: calc(min(34vw, 56vh) * var(--ps)); }
 #poster .art { width: 100%; aspect-ratio: 1; border-radius: .4vmin; box-shadow: 0 4vmin 9vmin rgba(0,0,0,.45), 0 1vmin 2vmin rgba(0,0,0,.25); transition: opacity .6s; }
@@ -1792,13 +1814,17 @@ body.theme-city #lyrics .line.active { text-shadow: 0 1px 3px rgba(0,2,10,.95), 
       <div class="shadow"></div>
       <div class="vinyl"><div class="label cover-bg"></div><div class="hole"></div></div>
       <div class="sheen"></div>
-      <div class="tonearm"><div class="arm"></div><div class="head"></div><div class="base"></div></div>
+      <div class="r3 body3" data-r3="lp.webp"></div><div class="r3 warp3" data-r3="lp-warp.webp"></div>
+      <div class="r3 tint" data-r3="lp-c1.webp"></div><div class="r3 tint t2" data-r3="lp-c2.webp"></div><div class="r3 dust3" data-r3="lp-dust.webp"></div>
+      <div class="tonearm"><div class="r3 arm3" data-r3="lp-arm.webp"><div class="tint" data-r3="lp-arm-c1.webp"></div><div class="tint t2" data-r3="lp-arm-c2.webp"></div></div><div class="arm"></div><div class="head"></div><div class="base"></div></div>
     </div>
     <div id="cd" class="visual" aria-hidden="true">
       <div class="case"><div class="tray"></div>
         <div class="disc"><div class="print cover-bg"></div><div class="hole"></div></div>
         <div class="rainbow"></div>
         <div class="hinge"></div><div class="glare"></div>
+        <div class="r3 body3" data-r3="cd.webp"></div><div class="r3 rain3" data-r3="cd-rainbow.webp"></div>
+        <div class="r3 tint" data-r3="cd-c1.webp"></div><div class="r3 tint t2" data-r3="cd-c2.webp"></div>
       </div>
     </div>
     <div id="poster" class="visual">
@@ -2361,12 +2387,29 @@ function setPalette(cols, lum) {
     : lum > .6 ? 'saturate(1.18) brightness(.74)' : 'saturate(1.15) brightness(1.04)';
 }
 
+/* ═══════════════ 3D로 구운 LP·CD 그림: 그 테마를 처음 열 때만 받음 ═══════════════ */
+const disc3 = {
+  V: '1', st: {},
+  async load(name) {
+    if (this.st[name] || !['lp', 'cd'].includes(name)) return; this.st[name] = 1;
+    const root = $('#' + name), els = [...root.querySelectorAll('[data-r3]')]; root.classList.add('r3w');
+    const show = setTimeout(() => root.classList.remove('r3w'), 5000);   // 느린 인터넷에서는 CSS 버전을 먼저 보여 줌
+    try {
+      await Promise.all(els.map(async el => { const u = el.dataset.r3 + '?v=' + this.V, im = new Image(); im.src = u; await im.decode();
+        if (el.classList.contains('tint')) el.style.webkitMaskImage = el.style.maskImage = `url("${u}")`; else el.style.backgroundImage = `url("${u}")`; }));
+      root.classList.add('r3on'); dispatchEvent(new Event('resize'));
+    } catch (e) { console.warn('[disc3] 그림을 못 불러와 CSS 버전으로 표시', e && e.message); this.st[name] = 0; }
+    clearTimeout(show); root.classList.remove('r3w');
+  },
+};
+
 /* ═══════════════ 회전 (Web Animations + rAF로 가속/감속) ═══════════════ */
 const spin = {
   anims: {},
   init() {
     const mk = (el, rpm) => { const a = el.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 60000 / rpm, iterations: Infinity }); a.playbackRate = 0; return a; };
-    this.anims.lp = mk($('#lp .vinyl'), 33.3);   // 기준 33.3rpm, 실제 속도는 playbackRate로 조절
+    const warp = $('#lp .warp3').animate([{ opacity: 0 }, { opacity: .8 }, { opacity: 0 }], { duration: 60000 / 33.3, iterations: Infinity, easing: 'linear' }); warp.playbackRate = 0;   // 살짝 휜 판이 돌 때 반사가 한 바퀴에 한 번 일렁임
+    this.anims.lp = [mk($('#lp .vinyl'), 33.3), mk($('#lp .dust3'), 33.3), warp];   // 기준 33.3rpm, 실제 속도는 playbackRate로 조절
     this.anims.cd = mk($('#cd .disc'), 33.3);
     this.anims.jukebox = mk($('#jbSpin'), 33.3);
     this.rate = 0;
@@ -5298,7 +5341,7 @@ function setTheme(t) {
   $('#stage').dataset.theme = t;
   body.classList.toggle('theme-flow', t === 'flow');
   $$('#segTheme button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
-  spin.apply();
+  spin.apply(); disc3.load(t);
   const noShelf = x => ['flow', 'jukebox', 'car', 'city'].includes(x);
   if (noShelf(was) !== noShelf(t) && typeof shelf !== 'undefined') shelf.refresh();
   if (t === 'flow' && typeof flow !== 'undefined') requestAnimationFrame(() => flow.go(flow.idx, true));
