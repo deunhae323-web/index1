@@ -1455,7 +1455,7 @@ body.theme-city #edge { opacity: calc(var(--edgeO) * var(--edgeK) * .45); }
 body.rmph :is(#cityBloom, #cityV, #citySigns, #cityBack, #cityKoi, #cityFly, #cityWeather), body.rmph #cityScene > :is(.srch, .calm, .haze) { display: none !important; }
 #cityFlat { display: none; position: absolute; inset: 0; pointer-events: none; background: #04090c no-repeat; } body.rmph.cflat #cityFlat { display: block; }
 #cityScene .room.live .dim { opacity: var(--o); }
-#cityScene .scrim { position: absolute; left: 0; top: 0; width: 37%; height: 84%; -webkit-mask: linear-gradient(90deg, #000 62%, transparent); mask: linear-gradient(90deg, #000 62%, transparent); opacity: 0; transition: opacity 1.2s ease; pointer-events: none;
+#cityScene .scrim { position: absolute; left: 0; top: 0; width: 37%; height: 84%; -webkit-mask: linear-gradient(90deg, #000 62%, transparent), linear-gradient(180deg, #000 58%, transparent 80%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, #000 62%, transparent), linear-gradient(180deg, #000 58%, transparent 80%); mask-composite: intersect; opacity: 0; transition: opacity 1.2s ease; pointer-events: none;
   background: radial-gradient(ellipse 92% 74% at 30% 42%, rgba(2,7,20,.74), rgba(2,7,20,.60) 36%, rgba(2,7,20,.30) 62%, rgba(2,7,20,.09) 82%, transparent); }
 body:not(.no-clock) #cityScene .scrim, body:not(.no-lyrics) #cityScene .scrim { opacity: 1; }
 body.no-clock.no-lyrics #cityScene .scrim { opacity: .45; }
@@ -4090,7 +4090,7 @@ const roomBake = {
   /* 3D로 모델링해 빛을 계산한 테라스와 방. room=장면 전체(창밖은 투명), room-light=앨범 색을 입힐 빛. 못 불러오면 SVG 방으로 */
   BOX: [0, -120, 1600, 1230], CAND: [[1475, 712.4, 1], [1508, 741.9, .85], [1558, 709.1, 1], [1558, 574.3, .85], [927, 640.2, .75], [944, 661.9, .62]], ph: undefined,
   async photo() {
-    if (this.ph !== undefined) return this.ph; const ld = async f => { const im = new Image(); im.src = f + '?v=db6d88cb'; await im.decode(); return im; };
+    if (this.ph !== undefined) return this.ph; const ld = async f => { const im = new Image(); im.src = f + '?v=84f8af01'; await im.decode(); return im; };
     try { const [a, b] = await Promise.race([Promise.all([ld('room.webp'), ld('room-light.webp')]), new Promise((_, j) => setTimeout(() => j(new Error('시간 초과')), 15000))]); this.ph = { a, b }; body.classList.add('rmph'); } catch (e) { console.warn('[room] 방 그림을 못 불러와 SVG로 표시', e && e.message); this.ph = null; }
     this.svg.style.visibility = ''; return this.ph;
   },
@@ -4481,7 +4481,7 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
   async load3() {
     if (this.ld3) return; this.ld3 = true; let cv = $('#city3');
     try {
-      const go = (async () => { const m = await import('./city3d.js?v=db6d88cb'); const c = new m.City3D(cv); this.size3(c); await Promise.all([c.load('db6d88cb'), c.warm()]); return c; })();
+      const go = (async () => { const m = await import('./city3d.js?v=84f8af01'); const c = new m.City3D(cv); this.size3(c); await Promise.all([c.load('84f8af01'), c.warm()]); return c; })();
       const c = await Promise.race([go, new Promise((_, j) => setTimeout(() => j(new Error('시간 초과')), 20000))]);
       cv.addEventListener('webglcontextlost', () => { if (this.c3 !== c) return; this.c3 = null; body.classList.remove('c3ok'); const n = cv.cloneNode(false); cv.replaceWith(n); if (++this.try3 > 2) this.off3(); else setTimeout(() => settings.theme === 'city' && this.want3() && this.load3(), 1500); });
       this.c3 = c; this.pc = null; this.hsync();
@@ -4502,7 +4502,7 @@ float g=scan*fl*uK;gl_FragColor=vec4(c*g,a*.42*uK);}`,
     let m = 0; if (this.c3 && this.c3.project) for (const p of this.c3.project()) { put(...p); if (p[5] > m) m = p[5]; } this.hero = m; this.nL = n;
   },
   /* 움직이는 도시를 못 쓸 때 보여 줄 정지 그림의 자리 */
-  flat() { if (!this.no3) return; const f = $('#cityFlat').style, sc = city.sc; f.backgroundImage = 'url(city-flat.webp?v=db6d88cb)'; f.backgroundSize = `${900 * sc}px ${1230 * sc}px`; f.backgroundPosition = `0 ${(-120 - city.y0) * sc}px`; },
+  flat() { if (!this.no3) return; const f = $('#cityFlat').style, sc = city.sc; f.backgroundImage = 'url(city-flat.webp?v=84f8af01)'; f.backgroundSize = `${900 * sc}px ${1230 * sc}px`; f.backgroundPosition = `0 ${(-120 - city.y0) * sc}px`; },
   fit() {
     this.flat(); if (this.dead) return false;
     try {
