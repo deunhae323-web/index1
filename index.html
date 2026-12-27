@@ -2398,13 +2398,16 @@ const S = {
   pos() { return this.playing ? Math.min(this.track?.durationMs || 0, this.progressMs + performance.now() - this.at) : this.progressMs; },
 };
 function setPlayback({ track, playing, progressMs }) {
-  if (track && (!S.track || track.id !== S.track.id)) onTrack(track);
+  const fresh = !!track && (!S.track || track.id !== S.track.id);
+  if (fresh) onTrack(track);
   else if (track && S.track && track.cover !== S.track.cover) { S.track = track; applyArt(track.cover, track.id); }
   if (track) S.track = track;
   if (typeof progressMs === 'number') {
     const pred = S.pos();
     /* 작은 오차는 무시해 가사·진행바가 튀지 않게 */
-    if (!(S.playing && playing && Math.abs(pred - progressMs) < 350)) { S.progressMs = progressMs; S.at = performance.now(); }
+    const er = progressMs - pred;
+    if (fresh || !(S.playing && playing && Math.abs(er) < 350)) { S.progressMs = progressMs; S.at = performance.now(); }
+    else if (Math.abs(er) > 40) { S.progressMs = pred + er * .4; S.at = performance.now(); }   // 조회할 때마다 40%씩 좁혀서, 튀지 않으면서도 어긋난 채로 남지 않게
   }
   if (typeof playing === 'boolean' && playing !== S.playing) { if (!playing) S.progressMs = S.pos(), S.at = performance.now(); S.playing = playing; onPlayState(); }
   if (S.playing) S.lastPlayingAt = Date.now();
@@ -2423,25 +2426,30 @@ function setTitleEl(el, title) {
 }
 /* 제목에 feat./with가 있는데 거기 빠진 참여 가수가 있으면 꼬리에 채워 넣음
    (Rich MF (feat. Lil Durk) + 가수 Trippie Redd, Lil Durk, Polo G → Rich MF (feat. Lil Durk & Polo G)) */
+/* 이름 목록 글자 안에 그 가수가 온전히 들어 있는지. 'Tyler, The Creator'처럼 이름에 쉼표나 &가 있어도 쪼개지 않고 비교 */
+function namedIn(names, artist) {
+  const fold = x => (x || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(), a = fold(names), b = fold(artist); if (!b) return false;
+  /* 앞뒤가 구분 기호(쉼표·&·and·x)거나 끝이어야 함 → 'Future Royalty' 안의 'Future'는 다른 사람 */
+  for (let i = a.indexOf(b); i >= 0; i = a.indexOf(b, i + 1)) if (/(^|[,&+\/;(\[]|(^|\s)(and|x|with))\s*$/.test(a.slice(0, i)) && /^\s*($|[,&+\/;)\]]|(and|x|with)(\s|$))/.test(a.slice(i + b.length))) return true;
+  const norm = n => fold(n).replace(/[^\p{L}\p{N}$]/gu, ''); return names.split(/\s*(?:,|&|\band\b|\sx\s)\s*/i).some(n => n && norm(n) === norm(artist));
+}
 function fullTitle(t) {
   const title = t?.title || '', all = (t?.artists || []).filter(Boolean); if (all.length < 2) return title;
-  const norm = n => (n || '').toLowerCase().replace(/[^\p{L}\p{N}$]/gu, '');
   let done = false;
   return title.replace(/([\(\[]\s*)(feat|ft|featuring|with)(\.?\s+)([^\)\]]+)([\)\]])/i, (m, o, w, sp, names, c) => {
     if (done) return m; done = true;
-    const list = names.split(/\s*(?:,|&|\band\b|\sx\s)\s*/i).filter(Boolean), have = new Set(list.map(norm));
-    const add = all.slice(1).filter(a => !have.has(norm(a))); if (!add.length) return m;
+    const list = names.split(/\s*(?:,|&|\band\b|\sx\s)\s*/i).filter(Boolean);
+    const add = all.slice(1).filter(a => !namedIn(names, a)); if (!add.length) return m;
     const L = list.concat(add); return o + w + sp + (L.length > 1 ? L.slice(0, -1).join(', ') + ' & ' + L[L.length - 1] : L[0]) + c;
   });
 }
 /* 가수 줄: 제목 꼬리(feat./with)에 이미 나온 피처링 가수는 빼고 보여 줌 (Mac Miller, Ty Dolla $ign + feat. Ty Dolla $ign → Mac Miller) */
 function artistLine(t) {
   const all = (t.artists && t.artists.length ? t.artists : (t.artist || '').split(/\s*,\s*/)).filter(Boolean);
-  const norm = n => (n || '').toLowerCase().replace(/[^\p{L}\p{N}$]/gu, '');
-  const feat = new Set();
+  const feat = [];
   for (const part of splitTitle(fullTitle(t)).extra.split(' · '))
-    { const m = part.match(/^(?:feat|ft|featuring|with)\.?\s+(.+)$/i); if (m) m[1].split(/\s*(?:,|&|\band\b|\sx\s)\s*/i).forEach(n => n && feat.add(norm(n))); }
-  const rest = feat.size ? all.filter(a => !feat.has(norm(a))) : all;
+    { const m = part.match(/^(?:feat|ft|featuring|with)\.?\s+(.+)$/i); if (m) feat.push(m[1]); }
+  const rest = feat.length ? all.filter(a => !feat.some(f => namedIn(f, a))) : all;
   return (rest.length ? rest : all).join(', ') || t.artist || '';
 }
 function onTrack(t) {
@@ -2610,14 +2618,14 @@ const lyrics = {
   async saved(id) {
     if (!id || !('caches' in window)) return undefined;
     try { const c = await caches.open(this.LRC), r = await c.match('https://lrc.cache/' + encodeURIComponent(id)); if (!r) return undefined;
-      const j = await r.json(), age = Date.now() - j.at, keep = j.res ? 30 : 3;
+      const j = await r.json(), age = Date.now() - j.at, keep = j.res ? 30 : 3; if (!j.res && j.v !== 2) return undefined;   // 예전 버전은 연결 실패도 '없음'으로 저장했으므로 다시 찾아봄
       if (age > keep * 864e5) { c.delete('https://lrc.cache/' + encodeURIComponent(id)); return undefined; }
       if (j.res && age > 864e5) this.save(id, j.res);   // 하루 이상 지났으면 보관 기간 새로 시작
       return j.res; } catch { return undefined; }
   },
   async save(id, res) {
     if (!id || !('caches' in window)) return;
-    try { const c = await caches.open(this.LRC); await c.put('https://lrc.cache/' + encodeURIComponent(id), new Response(JSON.stringify({ at: Date.now(), res }), { headers: { 'content-type': 'application/json' } })); } catch {}
+    try { const c = await caches.open(this.LRC); await c.put('https://lrc.cache/' + encodeURIComponent(id), new Response(JSON.stringify({ at: Date.now(), v: 2, res }), { headers: { 'content-type': 'application/json' } })); } catch {}
   },
   async prune() {
     if (!('caches' in window)) return;
@@ -2646,21 +2654,21 @@ const lyrics = {
     /* 같은 곡에 사람마다 올린 싱크가 여러 개 있고, 그중엔 뮤비 버전처럼 몇 초씩 밀린 것도 있음
        (예: Future – Mile High Memories는 정확 매칭 결과가 10초 가까이 늦음).
        → 정확 매칭 + 검색 결과를 모아서, 서로 타이밍이 가장 많이 일치하는 싱크를 고름 */
-    const all = [];
+    const all = []; let failed = false; const get = async u => { try { const r = await fetch(u, AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {}); if (!r.ok && r.status !== 404) failed = true; return r; } catch (e) { failed = true; throw e; } };
     try {   /* 1) 제목·아티스트·앨범·길이로 정확 매칭 */
       const q = new URLSearchParams({ track_name: title, artist_name: artist, album_name: t.album || '', duration: dur });
-      const r = await fetch(base + 'get?' + q);
+      const r = await get(base + 'get?' + q);
       if (r.ok) { const j = await r.json(); if (j.instrumental && !j.syncedLyrics) return { instrumental: true }; if (j.syncedLyrics || j.plainLyrics) all.push(j); }
     } catch {}
     for (const q of [{ track_name: title, artist_name: artist }, { q: `${title} ${artist}` }]) {   /* 2) 검색 결과도 후보로 */
       try {
-        const r = await fetch(base + 'search?' + new URLSearchParams(q));
+        const r = await get(base + 'search?' + new URLSearchParams(q));
         if (!r.ok) continue;
         const list = await r.json(); if (Array.isArray(list)) all.push(...list);
         if (all.some(x => x && x.syncedLyrics && Math.abs((x.duration || 0) - dur) <= 8)) break;
       } catch {}
     }
-    return this.vote(all, dur) || this.pick(all, dur);
+    const res = this.vote(all, dur) || this.pick(all, dur); if (!res && failed) throw new Error('가사 서버에 연결하지 못함'); return res;
   },
   /* 싱크 가사 후보끼리 비교: 앞쪽 가사 줄들의 시간이 1초 안으로 맞으면 '같은 싱크'로 보고 표를 셈.
      글자까지 똑같은 복사본은 한 표로 침 */
@@ -2694,7 +2702,14 @@ const lyrics = {
     this.head(t); if (settings.lyrStyle === 'dm') dmAva.load(t);
     let res = this.cache.get(t.id);
     if (res === undefined && !t.lrc) res = await this.saved(t.id);
-    if (res === undefined) { res = await this.fetchLrc(t); if (!t.lrc) this.save(t.id, res ?? null); }
+    if (res === undefined) {
+      try { res = await this.fetchLrc(t); if (!t.lrc) this.save(t.id, res ?? null); }
+      catch (e) {   // 연결 실패: 저장하지 않고, 같은 곡이 계속 나오면 조금 뒤 다시 찾아봄(15초·30초·60초)
+        console.info('[lyrics]', e.message); if (my !== this.token) return; this.solo();
+        const n = this.fails = this.failId === t.id ? this.fails + 1 : 1; this.failId = t.id; if (n <= 3) { clearTimeout(this.retryT); this.retryT = setTimeout(() => { if (my === this.token && S.track?.id === t.id) this.load(S.track); }, 7500 * 2 ** n); }
+        return;
+      }
+    }
     this.cache.set(t.id, res);
     if (my !== this.token) return;
     if (!res || res.instrumental || (!res.synced && !res.plain)) { this.solo(); return; }
@@ -2720,7 +2735,7 @@ const lyrics = {
     const go = () => { this.pend = false; body.classList.toggle('solo-stage', want()); if (typeof shelf !== 'undefined' && S.track && shelf.artistKey) shelf.show(S.track, true); soloPlace(); };   // 가사를 끄면 다른 앨범이 펼쳐지고, 켜면 접힘
     this.pend = true; setTimeout(() => this.pend && go(), 1500);   // 혹시 전환이 실행되지 않으면 1.5초 뒤 직접
     /* 커버 전체화면이 덮고 있을 땐 전환 애니메이션 없이 바로(애니메이션 중엔 뒤쪽 시계·앨범이 커버 위로 비쳐 보임) */
-    if (document.startViewTransition && !REDUCED && !document.hidden && !body.classList.contains('wallpaper') && !$('#coverFull').classList.contains('on')) { try { document.startViewTransition(go); return; } catch {} }
+    if (document.startViewTransition && !REDUCED && !document.hidden && !body.classList.contains('wallpaper') && !$('#coverFull').classList.contains('on')) { try { const v = document.startViewTransition(go); for (const k of ['ready', 'finished', 'updateCallbackDone']) v[k]?.catch(() => {}); return; } catch {} }
     go();
   },
   /* DM 대화창 위쪽 헤더(아티스트 사진·이름·곡 제목): 스크롤되지 않게 #lyrics에 직접 붙임 */
@@ -3052,8 +3067,9 @@ const demo = {
 };
 
 /* ═══════════════ 스포티파이 (PKCE · 토큰 · 조회 · 제어 · SDK) ═══════════════ */
+const validCid = c => typeof c === 'string' && /^[0-9a-f]{32}$/i.test(c);
 const sp = {
-  clientId: store.get('clientId') || CONFIG.CLIENT_ID,
+  clientId: validCid(store.get('clientId')) ? store.get('clientId') : CONFIG.CLIENT_ID,
   tok: store.get('tokens'),        // {access, refresh, exp, scope}
   redirectUri: location.origin + location.pathname,
   pollTimer: 0, backoff: 0, refreshing: null, refreshTimer: 0,
@@ -3086,16 +3102,29 @@ const sp = {
     if (!r.ok) { toast('토큰 발급 실패: ' + (j.error_description || j.error || r.status), 6000); return false; }
     this.saveTok(j); return true;
   },
+  /* 다른 탭이 먼저 갱신해 둔 토큰이 있으면 그걸 씀. 스포티파이는 갱신할 때 예전 갱신 키를 버리므로, 두 탭이 같은 키로 따로 갱신하면 늦은 쪽이 실패함 */
+  adopt() { const t = store.get('tokens'); if (!t?.refresh || (this.tok && t.refresh === this.tok.refresh && t.exp <= this.tok.exp)) return false; this.tok = t; const c = store.get('clientId'); if (validCid(c)) this.clientId = c; return t.exp - 60000 > Date.now(); },
+  async exchange(refresh, clientId) {
+    const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh, client_id: clientId }), ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}) });
+    return { ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) };
+  },
   refresh() {
     if (this.refreshing) return this.refreshing;
-    this.refreshing = (async () => {
+    const run = async () => {
+      if (this.adopt()) { this.scheduleRefresh(); return; }
       if (!this.tok?.refresh) throw Object.assign(new Error('no refresh'), { auth: true });
-      const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: this.tok.refresh, client_id: this.clientId }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { if (r.status === 400 || r.status === 401) { this.clear(); throw Object.assign(new Error(j.error || 'invalid'), { auth: true }); } throw new Error('refresh ' + r.status); }
-      this.saveTok(j);   // 새 refresh token이 오면 교체됨
-    })().finally(() => this.refreshing = null);
+      for (let k = 0; ; k++) {
+        const used = this.tok.refresh, { ok, status, j } = await this.exchange(used, this.clientId);
+        if (ok) { this.saveTok(j); return; }   // 새 refresh token이 오면 교체됨
+        if (status !== 400 && status !== 401) throw new Error('refresh ' + status);
+        const t = store.get('tokens');   // 거절됐어도 그사이 다른 탭이 새 키를 받아 뒀으면 로그인을 지우지 않고 이어감
+        if (k < 1 && t?.refresh && t.refresh !== used) { this.tok = t; if (t.exp - 60000 > Date.now()) { this.scheduleRefresh(); return; } continue; }
+        this.clear(); throw Object.assign(new Error(j.error || 'invalid'), { auth: true });
+      }
+    };
+    /* 탭끼리 차례를 지켜 한 번에 한 탭만 갱신 */
+    this.refreshing = (navigator.locks ? navigator.locks.request('avp-refresh', run) : run()).finally(() => this.refreshing = null);
     return this.refreshing;
   },
   scheduleRefresh() {
@@ -3104,7 +3133,7 @@ const sp = {
     this.refreshTimer = setTimeout(() => this.refresh().catch(e => e.auth && authLost()), wait);
   },
   async token() { if (!this.tok) throw Object.assign(new Error('no token'), { auth: true }); if (Date.now() > this.tok.exp - 60000) await this.refresh(); return this.tok.access; },
-  clear() { this.tok = null; store.del('tokens'); clearTimeout(this.refreshTimer); },
+  clear() { const t = store.get('tokens'); if (!t || !this.tok || t.refresh === this.tok.refresh) store.del('tokens'); this.tok = null; clearTimeout(this.refreshTimer); },
   async api(path, opt = {}, retry = true) {
     const r = await fetch('https://api.spotify.com/v1' + path, { ...opt, headers: { Authorization: 'Bearer ' + await this.token(), ...(opt.body ? { 'Content-Type': 'application/json' } : {}), ...(opt.headers || {}) } });
     if (r.status === 401 && retry) { await this.refresh(); return this.api(path, opt, false); }
@@ -3125,7 +3154,7 @@ const sp = {
     if (S.source !== 'spotify') return;
     let next = document.hidden ? CONFIG.POLL_HIDDEN_MS : CONFIG.POLL_MS;
     try {
-      const r = await this.api('/me/player/currently-playing?additional_types=episode');
+      const t0 = await this.token().then(() => performance.now()), r = await this.api('/me/player/currently-playing?additional_types=episode'), lag = Math.min(500, (performance.now() - t0) / 2);   // 답이 오는 동안 흐른 시간만큼 보정
       this.backoff = 0; if (this.offline) { this.offline = false; chip(''); }
       if (r.status === 204) {          // 재생 중인 기기 없음
         if (!S.track) { demo.showStill(); }
@@ -3138,7 +3167,7 @@ const sp = {
         else {
           const t = this.normalize(d);
           S.contextUri = d.context?.uri || '';
-          if (t) { chip(''); setPlayback({ track: t, playing: !!d.is_playing, progressMs: d.progress_ms ?? 0 }); }
+          if (t) { chip(''); setPlayback({ track: t, playing: !!d.is_playing, progressMs: (d.progress_ms ?? 0) + (d.is_playing ? lag : 0) }); }
           else { setPlayback({ playing: !!d.is_playing }); }   // 비공개 세션 등 → 마지막 화면 유지
         }
       } else if (r.status === 403) { chip('이 계정/앱으로는 재생 정보를 읽을 수 없어요 (403)'); next = 30000; }
@@ -3218,9 +3247,13 @@ const sp = {
     code = (code || '').trim().replace(/^.*#connect=/, '');
     let o; try { o = JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/'))); } catch { toast('연결 정보 형식이 올바르지 않아요'); return false; }
     if (!o?.c || !o?.r) { toast('연결 정보가 비어 있어요'); return false; }
-    this.clientId = o.c; store.set('clientId', o.c);
-    this.tok = { access: '', refresh: o.r, exp: 0, scope: '' };
-    try { await this.refresh(); return true; } catch { toast('연결 정보가 만료됐어요. 브라우저에서 다시 복사해 주세요', 5000); return false; }
+    if (!validCid(o.c) || typeof o.r !== 'string' || !/^[\w.~+\/=-]{20,1000}$/.test(o.r)) { toast('연결 정보 형식이 올바르지 않아요'); return false; }
+    /* 새 정보로 실제 연결이 되는 걸 확인한 뒤에만 바꿈 → 잘못된 링크를 열어도 지금 로그인은 그대로 */
+    try {
+      const { ok, status, j } = await this.exchange(o.r, o.c);
+      if (!ok) { toast(status === 400 || status === 401 ? '연결 정보가 만료됐어요. 브라우저에서 다시 복사해 주세요' : '지금은 스포티파이에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요', 5000); return false; }
+      this.clientId = o.c; store.set('clientId', o.c); this.tok = { access: '', refresh: o.r, exp: 0, scope: '' }; this.saveTok(j); return true;
+    } catch { toast('네트워크 오류로 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요', 5000); return false; }
   },
   async start() {
     S.source = 'spotify'; hideGate();
@@ -3228,7 +3261,7 @@ const sp = {
     this.scheduleRefresh(); this.poll();
   },
   logout() {
-    this.clear(); this.player?.disconnect(); this.player = null; clearTimeout(this.pollTimer);
+    store.del('tokens'); this.clear(); this.player?.disconnect(); this.player = null; clearTimeout(this.pollTimer);
     S.source = 'none'; gate('login');
   },
 };
@@ -3315,6 +3348,7 @@ const shelf = {
         const j = await r.json(); items = items.concat(j.items || []);
         url = j.next ? j.next.replace('https://api.spotify.com/v1', '') : '';
       }
+      if (!items.length) return null;   // 실패하거나 빈 목록이면 '없음'으로 굳히지 않음
       const seen = new Set(), out = [];
       for (const a of items) {
         const key = normAlb(a.name);
@@ -3333,20 +3367,21 @@ const shelf = {
   },
   async load_(t) {
     const key = t.kind === 'track' ? (t.artistId || t.artist) : '';
-    if (!(settings.shelf || settings.theme === 'flow') || !key) { this.hide(); this.artistKey = ''; this.cur = null; flow.build(null); return; }
+    if (!(settings.shelf || settings.theme === 'flow') || !key) { this.hide(); this.artistKey = ''; this.cur = null; this.busy = false; ++this.token; flow.build(null); return; }
     if (key === this.artistKey) {   // 같은 아티스트의 다른 곡
-      if (!this.cur) { flow.build(null); return; }
-      if (!this.ensureCurrent(this.cur, t)) { this.mark(t); flow.focusCurrent(); return; }
-      return this.show(t, false);
-    }
+      if (this.busy) return;
+      if (!this.cur) { if (Date.now() - this.tried < 20000) { flow.build(null); return; } }   // 지난번에 못 불러왔으면 아래에서 다시 시도
+      else { if (!this.ensureCurrent(this.cur, t)) { this.mark(t); flow.focusCurrent(); return; } return this.show(t, false); }
+    } else { this.cur = null; this.list = null; this.row.innerHTML = ''; this.retry = 0; flow.build(null); }   // 앞 가수의 앨범이 잠깐 남아 보이지 않게 바로 비움
     this.artistKey = key; const my = ++this.token;
     this.el.classList.remove('show');
-    let list = this.cache.get(key);
+    let list = this.cache.get(key); this.err = 0;
     if (list === undefined) {
-      this.err = 0; if (settings.shelf && this.useShelf()) this.status(t, '앨범 불러오는 중…');
-      list = await this.fetchAlbums(t);
-      if (list && list.length) this.cache.set(key, list);   // 실패는 저장하지 않음 → 다음 곡에서 다시 시도
-    }
+      this.busy = true; this.tried = Date.now(); if (settings.shelf && this.useShelf()) this.status(t, '앨범 불러오는 중…');
+      try { list = await this.fetchAlbums(t); } finally { if (my === this.token) this.busy = false; }
+      if (list && list.length) this.cache.set(key, list);   // 실패는 저장하지 않음 → 같은 가수가 계속 나와도 잠시 뒤 다시 시도
+      else if (my === this.token && (this.retry = (this.retry || 0) + 1) <= 3) { clearTimeout(this.retryT); this.retryT = setTimeout(() => { if (my === this.token && !this.cur && S.track && settings.shelf) this.load(S.track); }, 30000 * this.retry); }
+    } else this.busy = false;
     if (my !== this.token) return;
     this.cur = list ? list.slice() : null;
     if (this.cur) this.ensureCurrent(this.cur, t);
@@ -3368,7 +3403,7 @@ const shelf = {
     $('#shelfArtist').textContent = t.artists?.[0] || t.artist; $('#shelfCap').textContent = msg; this.el.classList.add('show');
   },
   show(t, animate) {
-    const list = this.cur;
+    const list = this.cur; if (this.busy) { if (settings.shelf && this.useShelf()) this.status(t, '앨범 불러오는 중…'); else { body.classList.remove('has-shelf'); this.el.classList.remove('show'); } return; }
     flow.build(list);
     if (settings.shelf && this.useShelf() && (!list || list.length < 2) && this.err) {
       this.status(t, `앨범 목록을 못 불러왔어요 (${this.err})`); clearTimeout(this.errT); this.errT = setTimeout(() => !this.list && this.hide(), 8000); return;
@@ -3477,7 +3512,7 @@ const shelf = {
   step(d) { if (!this.list) return; if (!this.el.classList.contains('side')) return this.go(this.focus + d);
     this.sh = (this.sh || 0) + d; this.layoutSide(); },
   hide() { body.classList.remove('has-shelf'); this.el.classList.remove('show'); this.list = null; },
-  refresh() { this.artistKey = ''; if (S.track) this.load(S.track); else this.hide(); },
+  refresh() { this.artistKey = ''; this.busy = false; if (S.track) this.load(S.track); else this.hide(); },
 };
 /* 휠(세로·가로 모두)로 한 장씩 넘기기 */
 { let acc = 0, last = 0;
@@ -5366,7 +5401,11 @@ $('#sPasteGo').onclick = async () => { if (await sp.importCode($('#sPaste').valu
 $('#sClient').onclick = () => { openSettings(false); clearTimeout(sp.pollTimer); S.source = 'none'; gate('setup'); };
 $('#sDemo').onclick = () => { openSettings(false); clearTimeout(sp.pollTimer); demo.start(); };
 
+/* 한글 입력 상태·대문자와 상관없이 눌린 자판으로 판단 */
+const JAMO = { 'ㅁ': 'a', 'ㅊ': 'c', 'ㄷ': 'e', 'ㄸ': 'e', 'ㄹ': 'f', 'ㅣ': 'l', 'ㅡ': 'm', 'ㅔ': 'p', 'ㅖ': 'p', 'ㄱ': 'r', 'ㄲ': 'r', 'ㄴ': 's', 'ㅅ': 't', 'ㅆ': 't', 'ㅋ': 'z' };
+const keyOf = e => /^Key[A-Z]$/.test(e.code || '') ? e.code[3].toLowerCase() : e.code === 'BracketLeft' ? '[' : e.code === 'BracketRight' ? ']' : JAMO[e.key] || (e.key?.length === 1 ? e.key.toLowerCase() : e.key);
 addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey || e.altKey) && e.key !== 'Escape') return;   // Ctrl·Cmd·Alt 조합은 브라우저 단축키(복사·찾기·새로고침 등)에 양보
   if ($('#coverFull').classList.contains('on')) {
     if (e.key === 'Escape') { coverFull.open(false); return; }
     if (e.code === 'KeyZ' || /^[zZㅋ]$/.test(e.key)) {   // Z: 단축키 안내 바로 숨기기/다시 보이기 (한글 입력 상태도 인식)
@@ -5375,12 +5414,12 @@ addEventListener('keydown', e => {
       if (q) setTimeout(() => body.classList.add('zen'), 50); else { wake(); coverFull.meta(); }
       return;
     }
-    if (e.key === 'c' || e.key === 'C') { $('#coverFull').classList.toggle('fit'); coverFull.meta(); return; }
+    if (keyOf(e) === 'c') { $('#coverFull').classList.toggle('fit'); coverFull.meta(); return; }
     if (e.key === 'ArrowUp') { e.preventDefault(); coverFull.nudge(-1); return; }
     if (e.key === 'ArrowDown') { e.preventDefault(); coverFull.nudge(1); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); ctl.next(); return; }
     if (e.key === 'ArrowLeft') { e.preventDefault(); ctl.prev(); return; }
-    if (e.key === 'r' || e.key === 'R') { coverFull.nudge(0); return; }
+    if (keyOf(e) === 'r') { coverFull.nudge(0); return; }
   }
   if (e.key === 'Escape' && lyrPos.on) { lyrPos.toggle(false); return; }
   if (lyrPos.on && !e.repeat && (e.code === 'KeyR' || /^[rRㄱ]$/.test(e.key))) { lyrPos.reset(); return; }   // M 모드에서 R = 기본 위치로
@@ -5388,24 +5427,25 @@ addEventListener('keydown', e => {
     e.preventDefault(); e.stopPropagation(); const st = e.shiftKey ? 20 : 4;
     lyrPos.nudge(e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0); return; }
   if (e.key === 'Escape') { openSettings(false); if (!settings.listPin) lists.open(false); e.target.blur?.(); return; }
-  if (e.target.closest('input, textarea')) return;
+  { const f = e.target.closest?.('input, textarea, select, [contenteditable]'); if (f) { if (!/^(range|checkbox|radio|button|color)$/.test(f.type || '')) return;   // 글자를 쓰는 칸에서는 단축키를 끔
+    if (/^(Arrow|Home|End|Page| $)/.test(e.key)) return; } }   // 슬라이더·체크박스를 만진 뒤에는 그 칸이 쓰는 키(방향키·스페이스)만 양보
   if (e.repeat && (e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ')) return;
-  const k = e.key;
+  const k = keyOf(e);
   if (k === ' ') { e.preventDefault(); ctl.toggle(); }
   else if (k === 'ArrowRight') ctl.next();
   else if (k === 'ArrowLeft') ctl.prev();
-  else if (k === 't' || k === 'T' || k === 'ㅅ' || e.code === 'KeyT') { if (!e.repeat) $('#bTheme').click(); }   // 한글 입력 상태도 인식
-  else if (k === 'l' || k === 'L' || k === 'ㅣ' || e.code === 'KeyL') { if (!e.repeat) setLyricsOn(!settings.lyrics); }   // 한글 입력 상태도 인식
-  else if (k === 'f' || k === 'F') toggleFull();
-  else if (k === 's' || k === 'S') openSettings(!$('#settings').classList.contains('open'));
+  else if (k === 't') { if (!e.repeat) $('#bTheme').click(); }   // 한글 입력 상태도 인식
+  else if (k === 'l') { if (!e.repeat) setLyricsOn(!settings.lyrics); }   // 한글 입력 상태도 인식
+  else if (k === 'f' && !e.repeat) toggleFull();
+  else if (k === 's' && !e.repeat) openSettings(!$('#settings').classList.contains('open'));
   else if (k === '[') lyrics.nudge(-.5);
   else if (k === ']') lyrics.nudge(+.5);
   else if (k === 'Escape') { openSettings(false); if (!settings.listPin) lists.open(false); }
-  else if (k === 'p' || k === 'P') lists.pin(!settings.listPin);   // P = 고정 플레이리스트 켜기/끄기
-  else if (k === 'm' || k === 'M' || k === 'ㅡ' || e.code === 'KeyM') { if (!e.repeat) lyrPos.toggle(); }   // M = 가사 위치 조정 모드 (한글 입력 상태도 인식)
-  else if (k === 'e' || k === 'E') { const L = Object.keys(FX_NAMES), n = L[(L.indexOf(settings.fx) + 1) % L.length]; fx.set(n); toast('이펙트: ' + FX_NAMES[n], 1400); }
-  else if (k === 'a' || k === 'A') { settings.shelf = !settings.shelf; saveSettings(); shelf.refresh(); toast(settings.shelf ? (body.classList.contains('solo-stage') ? '다른 앨범 켜짐' : '다른 앨범 켜짐 · 가사를 끄면 보여요') : '다른 앨범 꺼짐', 1600); }
-  else if (k === 'z' || k === 'Z' || k === 'ㅋ' || e.code === 'KeyZ') { setTimeout(() => body.classList.add('zen'), 50); return; }
+  else if (k === 'p' && !e.repeat) lists.pin(!settings.listPin);   // P = 고정 플레이리스트 켜기/끄기
+  else if (k === 'm') { if (!e.repeat) lyrPos.toggle(); }   // M = 가사 위치 조정 모드 (한글 입력 상태도 인식)
+  else if (k === 'e') { const L = Object.keys(FX_NAMES), n = L[(L.indexOf(settings.fx) + 1) % L.length]; fx.set(n); toast('이펙트: ' + FX_NAMES[n], 1400); }
+  else if (k === 'a') { settings.shelf = !settings.shelf; saveSettings(); shelf.refresh(); toast(settings.shelf ? (body.classList.contains('solo-stage') ? '다른 앨범 켜짐' : '다른 앨범 켜짐 · 가사를 끄면 보여요') : '다른 앨범 꺼짐', 1600); }
+  else if (k === 'z') { setTimeout(() => body.classList.add('zen'), 50); return; }
 }, true);
 
 /* ═══════════════ Zen · 대기 화면 · 밤 모드 · 번인 방지 · 시계 ═══════════════ */
@@ -5518,6 +5558,7 @@ const itunes = {
     let id = 0, cc = 'US';
     for (const country of ['US', 'KR', 'JP']) {
       const res = await this.q({ term: artist, entity: 'musicArtist', limit: 10, country });
+      if (!res) return null;   // 요청 제한·연결 실패
       const hit = res.find(x => this.norm(x.artistName) === this.norm(artist)) || res.find(x => this.same(x.artistName, artist));
       if (hit) { id = hit.artistId; cc = country; break; }
     }
@@ -5586,7 +5627,24 @@ const faces = {
       return o - thresh[ntrees - 1];
     };
   },
-  cascade() { return this.p || (this.p = fetch('facefinder').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => this.unpack(new Int8Array(b)))); },
+  cascade() { return this.p || (this.p = fetch('facefinder').then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('facefinder'))).catch(e => { this.p = null; throw e; })); },
+  /* 무거운 훑기(수십만 칸)는 별도 스레드에서 → 곡이 바뀌는 순간 화면이 멈칫하지 않음. 스레드를 못 만들면 여기서 직접 */
+  run(cls, cluster, d, N) {
+    const g = new Uint8Array(N * N), dets = []; for (let i = 0; i < N * N; i++) g[i] = (2 * d[i * 4] + 7 * d[i * 4 + 1] + d[i * 4 + 2]) / 10;
+    for (let sc = 16; sc <= N; sc *= 1.1) { const st = Math.max(.1 * sc, 1) | 0, off = (sc / 2 + 1) | 0;
+      for (let r = off; r <= N - off; r += st) for (let cc = off; cc <= N - off; cc += st) { const q = cls(r, cc, sc, g, N); if (q > 0) dets.push([r, cc, sc, q]); } }
+    return cluster(dets, .2).filter(v => v[3] > 30).map(([r, cc, sc]) => ({ x: (cc - sc / 2) / N, y: (r - sc / 2) / N, w: sc / N, h: sc / N }));
+  },
+  async scan(d, N) {
+    const buf = await this.cascade();
+    if (this.w === undefined) try {
+      const src = `const F={${this.unpack.toString()},${this.cluster.toString()},${this.run.toString()}};let cls;onmessage=e=>{const{id,buf,d,N}=e.data;try{if(buf)cls=F.unpack(new Int8Array(buf));postMessage({id,out:F.run(cls,F.cluster,d,N)});}catch(x){postMessage({id,err:String(x)});}};`;
+      const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); this.w = new Worker(u); this.wq = new Map(); this.wn = 0; this.w.onmessage = e => { const q = this.wq.get(e.data.id); this.wq.delete(e.data.id); if (q) e.data.err ? q[1](new Error(e.data.err)) : q[0](e.data.out); };
+      this.w.onerror = () => { this.w = null; for (const q of this.wq.values()) q[1](new Error('worker')); this.wq.clear(); };
+    } catch { this.w = null; }
+    if (this.w) try { return await new Promise((ok, no) => { const id = ++this.wn; this.wq.set(id, [ok, no]); this.w.postMessage({ id, d, N, buf: this.sent ? null : buf }); this.sent = true; }); } catch (e) { console.info('[faces]', e.message); }
+    this.cls = this.cls || this.unpack(new Int8Array(buf)); return this.run(this.cls, this.cluster, d, N);
+  },
   cluster(dets, iou) {
     dets.sort((a, b) => b[3] - a[3]);
     const ov = (a, b) => { const r = Math.max(0, Math.min(a[0] + a[2] / 2, b[0] + b[2] / 2) - Math.max(a[0] - a[2] / 2, b[0] - b[2] / 2)), c = Math.max(0, Math.min(a[1] + a[2] / 2, b[1] + b[2] / 2) - Math.max(a[1] - a[2] / 2, b[1] - b[2] / 2)); return r * c / (a[2] * a[2] + b[2] * b[2] - r * c); };
@@ -5603,13 +5661,8 @@ const faces = {
     try { if ('FaceDetector' in window) { const W = img.naturalWidth, H = img.naturalHeight;
       out = (await new FaceDetector({ maxDetectedFaces: 8, fastMode: false }).detect(img)).map(f => ({ x: f.boundingBox.x / W, y: f.boundingBox.y / H, w: f.boundingBox.width / W, h: f.boundingBox.height / H })); } } catch { out = []; }
     if (!out.length) try {
-      const cls = await this.cascade(), N = 640, c = document.createElement('canvas'); c.width = c.height = N;
-      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, N, N); const d = x.getImageData(0, 0, N, N).data, g = new Uint8Array(N * N);
-      for (let i = 0; i < N * N; i++) g[i] = (2 * d[i * 4] + 7 * d[i * 4 + 1] + d[i * 4 + 2]) / 10;
-      const dets = [];
-      for (let sc = 16; sc <= N; sc *= 1.1) { const st = Math.max(.1 * sc, 1) | 0, off = (sc / 2 + 1) | 0;
-        for (let r = off; r <= N - off; r += st) for (let cc = off; cc <= N - off; cc += st) { const q = cls(r, cc, sc, g, N); if (q > 0) dets.push([r, cc, sc, q]); } }
-      out = this.cluster(dets, .2).filter(v => v[3] > 30).map(([r, cc, sc]) => ({ x: (cc - sc / 2) / N, y: (r - sc / 2) / N, w: sc / N, h: sc / N }));
+      const N = 640, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, N, N); const d = x.getImageData(0, 0, N, N).data;
+      out = await this.scan(d, N);
     } catch { out = []; }
     out = out.filter(f => f.w > .022).sort((a, b) => b.w - a.w).slice(0, 6);
     this.cache.set(key, out); return out;
@@ -5726,7 +5779,7 @@ const coverFull = {
     /* 스포티파이 기본 커버는 640px → 같은 이미지의 고해상도 버전이 있으면 바꿔 끼움 (비공식 주소라 없으면 그대로) */
     const want = this.url, track = S.track;
     /* 고화질로 바꿔 끼우기. src는 실제로 그릴 주소(저장해 둔 걸 꺼내면 blob: 주소), hi는 원래 고화질 주소 */
-    const useHi = (h, src, hi) => { this.url = src; this.nat = h.naturalWidth; im.style.backgroundImage = cssUrl(src); $('#coverFull .cf-blur').style.backgroundImage = cssUrl(src); this.soft(); this.findFaces(h, hi + '|' + want); if (settings.theme === 'poster') $('#poster .art').style.backgroundImage = cssUrl(src); };
+    const useHi = (h, src, hi) => { this.share(h, want); this.url = src; this.nat = h.naturalWidth; im.style.backgroundImage = cssUrl(src); $('#coverFull .cf-blur').style.backgroundImage = cssUrl(src); this.soft(); this.findFaces(h, hi + '|' + want); if (settings.theme === 'poster') $('#poster .art').style.backgroundImage = cssUrl(src); };
     const tryHi = (hi, next) => { if (!hi) return next && next(); const h = new Image(); h.crossOrigin = 'anonymous'; h.onload = () => { if (this.url !== want) return; if (h.naturalWidth <= (this.nat || 640) || !this.similar(h)) return next && next();
         useHi(h, hi, hi); artCache.put(want, hi, h.naturalWidth); };
       h.onerror = () => next && next(); h.src = hi; };
@@ -5737,6 +5790,16 @@ const coverFull = {
     artCache.get(want).then(c => { if (this.url !== want) return; if (!c) return search();
       const h = new Image(); h.onload = () => { if (this.url !== want) return URL.revokeObjectURL(c.src); useHi(h, c.src, c.hi); artCache.swapBlob(c.src); };
       h.onerror = () => { URL.revokeObjectURL(c.src); search(); }; h.src = c.src; });
+  },
+  /* 고화질 커버를 LP·CD 등 다른 화면에도: 원본(3000px)을 그대로 여러 곳에 쓰면 메모리를 많이 먹으므로 1400px로 줄여서 씀 */
+  async share(h, want) {
+    const N = Math.min(1400, h.naturalWidth); if (N <= 700) return; const my = this.shareN = (this.shareN || 0) + 1, same = () => my === this.shareN && S.track?.cover === want;
+    try {
+      await new Promise(r => (window.requestIdleCallback || (f => setTimeout(f, 200)))(r, { timeout: 1500 })); if (!same()) return;
+      const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(h, 0, 0, N, N);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); if (!b || !same()) return; const u = URL.createObjectURL(b), im = new Image(); im.src = u; await im.decode();
+      if (!same()) return URL.revokeObjectURL(u); $$('.cover-bg').forEach(el => { if (!el.matches('#poster .art')) el.style.backgroundImage = cssUrl(u); }); const old = this.shareU; this.shareU = u; if (old) setTimeout(() => URL.revokeObjectURL(old), 4000);
+    } catch (e) { console.info('[cover] 고화질 커버를 나눠 쓰지 못함', e && e.message); }
   },
   /* 같은 그림인지: 12×12로 줄여 색 차이 평균 비교 (디럭스판·다른 앨범이 잘못 잡히는 것 방지) */
   similar(h) {
@@ -5850,11 +5913,12 @@ addEventListener('offline', () => { if (S.source === 'spotify') chip('오프라�
   const m = location.hash.match(/#connect=([\w-]+)/);
   if (m) {
     const seen = store.get('importedCode');
-    if (m[1] !== seen || !sp.tok) { if (await sp.importCode(m[1])) store.set('importedCode', m[1]); }
+    if (m[1] !== seen || !sp.tok) { if ((!sp.tok || confirm('이 링크에 든 스포티파이 연결 정보로 바꿀까요?\n직접 만든 링크가 아니라면 취소를 눌러 주세요.')) && await sp.importCode(m[1]) || sp.tok) store.set('importedCode', m[1]); }
     if (!WALLPAPER) history.replaceState(null, '', location.pathname + location.search);
   }
   if (QS.get('code') || QS.get('error')) await sp.handleCallback();
 
+  addEventListener('storage', e => { if (e.key !== 'avp.tokens') return; if (e.newValue) { sp.adopt(); if (sp.tok) sp.scheduleRefresh(); } else if (sp.tok) { sp.tok = null; clearTimeout(sp.refreshTimer); if (S.source === 'spotify') { sp.player?.disconnect(); sp.player = null; authLost(); } } });   // 다른 탭에서 갱신·로그인하면 바로 따라감
   if (!sp.clientId) return gate('setup');
   if (!sp.tok) return gate('login');
   sp.start();
