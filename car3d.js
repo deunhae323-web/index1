@@ -2,30 +2,30 @@
 const SEG = 48, N = 5, LOOP = SEG * N, EYE = 1.25;
 const HEAD = '#version 300 es\nprecision highp float; precision highp int;\n';
 const COMMON = `
-  uniform vec4 P; uniform float uEye, uMir; uniform sampler2D tSky; uniform vec3 uLc;
+  uniform vec4 P; uniform float uEye, uMir, uBk; uniform sampler2D tSky; uniform vec3 uLc;
   vec3 dec(vec3 c) { return pow(c, vec3(2.2)) * 8.; }
-  vec2 skyUv(vec3 d) { vec2 a = d.xz / max(d.y, .001); return vec2(.5 + a.x * .5, 1. - (a.y + .04)); }
+  vec2 skyUv(vec3 d) { vec2 a = d.xz / max(d.y, .001); return vec2(.5 + a.x * .5 + (uBk < 0. ? .3 : 0.), 1. - (a.y + .04)); }
   vec3 skyFog(vec3 d) { vec2 u = skyUv(vec3(d.x, d.y, max(d.z, 0.))); u.y = min(u.y, .9); return pow(textureLod(tSky, u, 5.5).rgb, vec3(2.2)) * 4.; }
   vec3 haze(vec3 c, vec3 d) { float f = 1. - exp(-pow(d.y / 185., 1.35)); return mix(c, skyFog(d) * 1.05, f * .86); }`;
 const PROJ = `
   uniform vec4 P; vec4 proj(vec3 d) { float n = .25, f = 420.; return vec4(P.x * d.x + P.z * d.y, P.y * d.z + P.w * d.y, (f + n) / (f - n) * d.y - 2. * f * n / (f - n), d.y); }`;
 const SH = {
   city: [`layout(location=0) in vec3 a; layout(location=1) in vec2 u; uniform vec3 uOff; ${PROJ}
-    uniform float uEye, uMir; uniform vec2 uCam; out vec2 v; out vec3 d;
-    void main() { vec3 w = a * 163.835 + uOff; d = vec3(w.x - uCam.x, w.y, uMir * w.z - uEye); v = vec2(u.x, 1. - u.y); gl_Position = proj(d); }`,
+    uniform float uEye, uMir, uBk; uniform vec2 uCam; out vec2 v; out vec3 d;
+    void main() { vec3 w = a * 163.835 + uOff; d = vec3(w.x - uCam.x, uBk * w.y, uMir * w.z - uEye); v = vec2(u.x, 1. - u.y); gl_Position = proj(d); }`,
     `in vec2 v; in vec3 d; out vec4 o; uniform sampler2D t0, t1; uniform float uK; ${COMMON}
     void main() { vec3 c = dec(texture(t0, v).rgb) * uK; c *= 1.12 / (1. + .62 * max(c.r, max(c.g, c.b))); c += pow(texture(t1, v).r, 2.2) * 8. * uLc; o = vec4(haze(c, d), 1.); }`],
   car: [`layout(location=0) in vec3 a; layout(location=1) in vec2 u; uniform vec3 uOff; uniform float uDir; ${PROJ}
-    uniform float uEye, uMir; uniform vec2 uCam; out vec2 v; out vec3 d;
-    void main() { vec3 w = a * 163.835; w.xy *= uDir; w += uOff; d = vec3(w.x - uCam.x, w.y, uMir * w.z - uEye); v = vec2(u.x, 1. - u.y); gl_Position = proj(d); }`,
+    uniform float uEye, uMir, uBk; uniform vec2 uCam; out vec2 v; out vec3 d;
+    void main() { vec3 w = a * 163.835; w.xy *= uDir; w += uOff; d = vec3(w.x - uCam.x, uBk * w.y, uMir * w.z - uEye); v = vec2(u.x, 1. - u.y); gl_Position = proj(d); }`,
     `in vec2 v; in vec3 d; out vec4 o; uniform sampler2D t0; uniform vec3 uLit; ${COMMON}
     void main() { o = vec4(haze(dec(texture(t0, v).rgb) * uLit, d), 1.); }`],
   sky: [`out vec2 q; void main() { q = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(q, .9999, 1.); }`,
     `in vec2 q; out vec4 o; ${COMMON}
     void main() { vec3 d = vec3((q.x - P.z) / P.x, 1., (q.y - P.w) / P.y); d.z *= uMir; vec2 u = skyUv(d); u.y = clamp(u.y, .002, .955); o = vec4(pow(textureLod(tSky, u, 0.).rgb, vec3(2.2)) * 4., 1.); }`],
-  road: [`uniform float uEye; uniform vec2 uCam; uniform vec4 uRd; ${PROJ} out vec2 w; out vec3 d;
-    void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); w = vec2(mix(uRd.x, uRd.y, c.x), mix(.4, 330., c.y)); d = vec3(w.x - uCam.x, w.y, -uEye); w.y += uCam.y; gl_Position = proj(d); }`,
-    `in vec2 w; in vec3 d; out vec4 o; uniform sampler2D tRef, tL, tA, tN; uniform vec4 uRd; uniform vec2 uRes; uniform float uT, uWet; uniform vec4 uCar[8]; ${COMMON}
+  road: [`uniform float uEye, uBk; uniform vec2 uCam; uniform vec4 uRd; ${PROJ} out vec2 w; out vec3 d;
+    void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); w = vec2(mix(uRd.x, uRd.y, c.x), mix(.4, 330., c.y)); d = vec3(w.x - uCam.x, w.y, -uEye); w.y = uCam.y + uBk * w.y; gl_Position = proj(d); }`,
+    `in vec2 w; in vec3 d; out vec4 o; uniform sampler2D tRef, tL, tA, tN; uniform vec4 uRd; uniform vec2 uRes; uniform float uT, uWet; uniform vec4 uCar[9]; ${COMMON}
     float band(float x, float a, float b, float f) { return smoothstep(a - f, a + f, x) - smoothstep(b - f, b + f, x); }
     void main() {
       float Y = w.y, seg = mod(Y, ${LOOP}.), fx = fwidth(w.x) * .7 + .004, fy = fwidth(w.y) * .7 + .01;
@@ -45,7 +45,7 @@ const SH = {
       float cw = (band(seg, ${2 * SEG + 13}., ${2 * SEG + 16.4}, fy) + band(seg, ${2 * SEG + 26}., ${2 * SEG + 29.4}, fy)) * band(mod(w.x, 1.), .0, .5, fx) + band(seg, ${2 * SEG + 10.6}, ${2 * SEG + 11}., fy) * step(-1.7, w.x);
       W = max(W, cw); alb = mix(alb, vec3(.62, .62, .58), clamp(W, 0., 1.) * wear); alb = mix(alb, vec3(.62, .36, .05), clamp(Ye, 0., 1.) * wear);
       // 다른 차 밑 그림자
-      float ao = 1.; for (int i = 0; i < 8; i++) { vec4 c = uCar[i]; vec2 q = max(abs(vec2(w.x - c.x, d.y - c.y)) - vec2(c.z, c.w) + .25, 0.); ao *= 1. - .85 * exp(-dot(q, q) * 5.); }
+      float ao = 1.; for (int i = 0; i < 9; i++) { vec4 c = uCar[i]; vec2 q = max(abs(vec2(w.x - c.x, uBk * d.y - c.y)) - vec2(c.z, c.w) + .25, 0.); ao *= 1. - .85 * exp(-dot(q, q) * 5.); }
       vec3 c = li * alb * ao;
       // 젖은 바닥 반사
       vec3 v = normalize(-d); vec2 nm = (n2.ba - .5) * .6 + (n3.ba - .5) * .35; nm *= mix(1., .16, pud);
@@ -56,8 +56,8 @@ const SH = {
       r = min(r / tw, vec3(6.));
       c += r * F * mix(.26 + .26 * n2.r, .92, pud) * mix(.25, 1., uWet) * mix(ao, 1., .5);
       o = vec4(haze(c, d), 1.); }`],
-  glow: [`uniform float uEye, uMir; uniform vec2 uCam; layout(location=0) in vec4 a; layout(location=1) in vec4 b; ${PROJ} out vec2 q; out vec3 c;
-    void main() { vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; q = k; vec3 d = vec3(a.x - uCam.x, a.y, uMir * a.z - uEye); c = b.rgb * smoothstep(.6, 3., d.y); d.xz += k * a.w * vec2(b.w, 1.); d.y -= .15; gl_Position = proj(d); }`,
+  glow: [`uniform float uEye, uMir, uBk; uniform vec2 uCam; layout(location=0) in vec4 a; layout(location=1) in vec4 b; ${PROJ} out vec2 q; out vec3 c;
+    void main() { vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; q = k; vec3 d = vec3(a.x - uCam.x, uBk * a.y, uMir * a.z - uEye); c = b.rgb * smoothstep(.6, 3., d.y); d.xz += k * a.w * vec2(b.w, 1.); d.y -= .15; gl_Position = proj(d); }`,
     `in vec2 q; in vec3 c; out vec4 o; void main() { float r = length(q); if (r > 1.) discard; float g = pow(1. - r, 2.2); o = vec4(c * (g * .16 + exp(-r * r * 60.) * 1.3), 0.); }`],
   down: [`out vec2 q; void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); q = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`,
     `in vec2 q; out vec4 o; uniform sampler2D t0; uniform vec2 px; void main() { vec3 c = vec3(0.); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) c += textureLod(t0, q + vec2(x, y) * px, 0.).rgb * (x == 0 ? 2. : 1.) * (y == 0 ? 2. : 1.); o = vec4(min(c / 16., vec3(12.)), 1.); }`],
@@ -66,7 +66,7 @@ const SH = {
   pack: [`out vec2 q; void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); q = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`,
     `in vec2 q; out vec4 o; uniform sampler2D a, b, c, d; uniform float uRgb; void main() { o = uRgb > .5 ? vec4(texture(a, q).rgb, texture(d, q).r) : vec4(texture(a, q).r, texture(b, q).r, texture(c, q).r, texture(d, q).r); }`],
   fin: [`out vec2 q; void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); q = vec2(p.x * .5 + .5, .5 - p.y * .5); gl_Position = vec4(p, 0., 1.); }`,
-    `in vec2 q; out vec4 o; uniform sampler2D tW, tB, tA, tR, tL, tC; uniform vec2 uV; uniform vec4 uR; uniform float uS[11], uT, uRain, uSpd, uWip, uVer; uniform vec4 uWa, uWb; uniform vec3 uLc, uNl, uNr, uDash; uniform vec2 uVp, uShk; uniform vec4 uM0; uniform vec2 uM1;
+    `in vec2 q; out vec4 o; uniform sampler2D tW, tB, tM, tA, tR, tL, tC; uniform vec2 uV; uniform vec4 uR; uniform float uS[11], uT, uRain, uSpd, uWip, uVer; uniform vec4 uWa, uWb; uniform vec3 uLc, uNl, uNr, uDash; uniform vec2 uVp, uShk; uniform vec4 uM0; uniform vec2 uM1;
     float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     vec2 h2(vec2 p) { float n = h1(p); return vec2(n, h1(p + n + 7.1)); }
     /* 유리 위 물방울 높이 */
@@ -116,7 +116,8 @@ const SH = {
         k = a * .62 + ch * (R * uLc + dc(C.r, 9) * uNl + dc(C.g, 10) * uNr) + pow(C.b, 2.2) * uDash;
         // 룸미러
         vec2 mq = vec2((i.x - uM0.x) / uM0.z, (i.y - uM0.y - (i.x - uM0.x) * uM1.x) / uM0.w); vec2 af = min(mq, 1. - mq); float mm = smoothstep(0., .06, af.y) * smoothstep(0., .02, af.x);
-        if (mm > 0.) { vec2 su = uVp + vec2(.5 - mq.x, (mq.y - .52) * .42) * vec2(.52, .62) + uShk * 2.; k = mix(k, k * .5 + (wd(su, 2.) * .42 + bloom(su) * .25) * vec3(.8, .9, 1.) + .003, mm); } }
+        if (mm > 0.) { vec2 mu = vec2(mq.x, 1. - mq.y); vec3 rv = textureLod(tM, mu, .8).rgb + textureLod(tM, mu, 3.).rgb * .22;
+          vec2 rw = abs(mq - vec2(.5, .46)) - vec2(.40 - .05 * (.5 - mq.y), .40); float gl = smoothstep(.035, -.02, max(rw.x * .8, rw.y * .5)); k = mix(k, k * .5 + rv * .62 * vec3(.86, .93, 1.) * mix(.05, 1., gl) + .003, mm); } }
       vec3 c = mix(g, k, in_); vec2 vg = q - .5; c *= 1. - dot(vg, vg) * .55; c = pow(tone(c), vec3(1. / 2.2));
       o = vec4(c + (h1(gl_FragCoord.xy + fract(uT) * 61.) - .5) / 200., 1.); }`],
 };
@@ -161,7 +162,7 @@ export class Car3D {
     await Promise.all(jobs);
     const [w, h] = meta.size, pk = (a, b, c, d, rgb) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); this.par(gl.LINEAR, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.viewport(0, 0, w, h); const q = this.use('pack'); [a, b, c, d].forEach((x, i) => this.bind(q, 'abcd'[i], x, i)); gl.uniform1f(q.u.uRgb, rgb ? 1 : 0); this.tri(); return t; };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); this.iA = pk(this.amb, G.hood, G.hood, G.hood, 1); this.iR = pk(G.r0, G.r1, G.r2, G.r3); this.iL = pk(G.r4, G.l0, G.l1, G.l2); this.iC = pk(G.nl, G.nr, G.dash, G.in); for (const t of [this.amb, ...Object.values(G)]) gl.deleteTexture(t);
-    this.traffic = [['taxi', 0, 21, 0], ['sedan', 3.25, 48, -1.6], ['bus', 3.3, 118, -2.2], ['taxi', 3.25, 176, -1.9], ['sedan', -3.35, 60, 1], ['taxi', -6.6, 120, 1.15], ['bus', -6.65, 190, .9], ['sedan', -3.35, 215, 1]].map(([k, x, y, s]) => ({ k, x, y, s }));
+    this.traffic = [['taxi', 0, 21, 0], ['sedan', 3.25, 48, -1.6], ['bus', 3.3, 118, -2.2], ['taxi', 3.25, 176, -1.9], ['sedan', -3.35, 60, 1], ['taxi', -6.6, 120, 1.15], ['bus', -6.65, 190, .9], ['sedan', -3.35, 215, 1], ['sedan', 0, -30, 0]].map(([k, x, y, s]) => ({ k, x, y, s }));
     this.ready = true;
   }
   use(n) { const p = this.prog[n]; this.gl.useProgram(p.p); return p; }
@@ -178,23 +179,30 @@ export class Car3D {
     const T = (w, h, mip) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, mip ? 6 : 1, gl.R11F_G11F_B10F, w, h); this.par(mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, gl.CLAMP_TO_EDGE); const o = { t, w, h }; this.rts.push(o); return o; };
     const RB = (f, s, w, h) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); s ? gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, f, w, h) : gl.renderbufferStorage(gl.RENDERBUFFER, f, w, h); this.rts.push({ r }); return r; };
     const ms = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)); this.main = T(w, h, 1); this.msC = RB(gl.R11F_G11F_B10F, ms, w, h); this.msD = RB(gl.DEPTH_COMPONENT24, ms, w, h); this.ref = T(w >> 1, h >> 1, 1); this.refD = RB(gl.DEPTH_COMPONENT24, 0, w >> 1, h >> 1);
+    this.mm = T(768, 192, 1); this.mmD = RB(gl.DEPTH_COMPONENT24, 0, 768, 192); this.mr = T(384, 96, 1); this.mrD = RB(gl.DEPTH_COMPONENT24, 0, 384, 96); this.fresh = 0;
     this.bl = []; let a = w >> 1, b = h >> 1; for (let i = 0; i < 6 && b > 6; i++) { this.bl.push(T(a, b)); a >>= 1; b >>= 1; }
   }
-  common(p, mir) { const gl = this.gl, u = p.u; gl.uniform4fv(u.P, this.P); gl.uniform1f(u.uEye, EYE + this.bob); gl.uniform1f(u.uMir, mir); gl.uniform2f(u.uCam, this.cx, this.y); gl.uniform3fv(u.uLc, this.lc); this.bind(p, 'tSky', this.sky, 7); }
+  common(p, mir) { const gl = this.gl, u = p.u, back = this.bk < 0; gl.uniform1f(u.uBk, this.bk); gl.uniform4fv(u.P, back ? this.MP : this.P); gl.uniform1f(u.uEye, EYE + this.bob); gl.uniform1f(u.uMir, mir); gl.uniform2f(u.uCam, this.cx, this.y); gl.uniform3fv(u.uLc, this.lc); this.bind(p, 'tSky', this.sky, 7); }
   scene(mir) {
-    const gl = this.gl; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+    const gl = this.gl, B = this.bk; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     let p = this.use('car'); this.common(p, mir);
-    for (const c of this.traffic) { const y = c.y, g = this.m.cars[c.k]; if (y < -12 || y > 260) continue; const on = c.x < -2; gl.bindVertexArray(g.vao); this.bind(p, 't0', g.t0, 0); gl.uniform3f(p.u.uOff, c.x, y, 0); gl.uniform1f(p.u.uDir, on ? -1 : 1); const l = .55 + .5 * this.lampAt(this.y + y + 2, 1); gl.uniform3f(p.u.uLit, l, l * .96, l * .92); gl.drawElements(gl.TRIANGLES, g.ic, gl.UNSIGNED_INT, (this.cbase + g.io) * 4); }
+    for (const c of this.traffic) { const y = c.y, g = this.m.cars[c.k]; if (y * B < -12 || y * B > 260) continue; const on = c.x < -2; gl.bindVertexArray(g.vao); this.bind(p, 't0', g.t0, 0); gl.uniform3f(p.u.uOff, c.x, y, 0); gl.uniform1f(p.u.uDir, on ? -1 : 1); const l = .55 + .5 * this.lampAt(this.y + y + 2, 1); gl.uniform3f(p.u.uLit, l, l * .96, l * .92); gl.drawElements(gl.TRIANGLES, g.ic, gl.UNSIGNED_INT, (this.cbase + g.io) * 4); }
     p = this.use('city'); this.common(p, mir); gl.uniform1f(p.u.uK, 1); const s0 = Math.floor(this.y / SEG);
-    for (let s = s0; s < s0 + 7; s++) for (const g of this.m.pieces) { if (g.seg !== ((s % N) + N) % N || (mir < 0 && s > s0 + 4)) continue; gl.bindVertexArray(g.vao); this.bind(p, 't0', g.t0, 0); this.bind(p, 't1', g.t1, 1); gl.uniform3f(p.u.uOff, 0, s * SEG - this.y, 0); gl.drawElements(gl.TRIANGLES, g.count * 1.5, gl.UNSIGNED_INT, 0); }
+    for (let i = 0; i < (B < 0 ? 4 : mir < 0 ? 5 : 7); i++) for (const g of this.m.pieces) { const s = s0 + i * B; if (g.seg !== ((s % N) + N) % N) continue; gl.bindVertexArray(g.vao); this.bind(p, 't0', g.t0, 0); this.bind(p, 't1', g.t1, 1); gl.uniform3f(p.u.uOff, 0, s * SEG - this.y, 0); gl.drawElements(gl.TRIANGLES, g.count * 1.5, gl.UNSIGNED_INT, 0); }
     p = this.use('sky'); this.common(p, mir); gl.depthFunc(gl.LEQUAL); this.tri(); gl.depthFunc(gl.LESS);
   }
   lampAt(y, r) { const a = this.m.lamps[r ? 'R' : 'L']; let s = 0; for (const u of a) { const d = ((y - u) % SEG + SEG * 1.5) % SEG - SEG / 2; s += Math.exp(-d * d / 40); } return s; }
   glows(mir) {
-    const gl = this.gl, g = [], add = (x, y, z, r, c, k, ar = 1) => { if (y > .5 && y < 250 && g.length < 96 * 8) { const f = Math.exp(-Math.pow(y / 190, 1.3)) * k; g.push(x, y, z, r, c[0] * f, c[1] * f, c[2] * f, ar); } }, s0 = Math.floor(this.y / SEG);
-    for (let s = s0; s < s0 + 6; s++) for (const [sd, x] of [['R', this.m.lampX[1]], ['L', this.m.lampX[0]]]) for (const u of this.m.lamps[sd]) add(x, s * SEG + u - this.y, 7.42, 2.3, this.lc, 3.4);
-    for (const c of this.traffic) for (const [q, , col, e] of this.m.cars[c.k].e) { if (e < 1.05) continue; const on = c.x < -2, d = on ? -1 : 1, front = q[1] > 2.5, y = c.y + d * q[1]; if (front !== on) continue; const br = front ? 1.5 : 1 + this.brk * (c === this.traffic[0] ? 1.3 : 0); add(c.x + d * q[0], y, q[2], front ? 1.25 : .62, col, (front ? 3.2 : 1.5) * br * (e < 1.6 ? .3 : 1)); }
+    const gl = this.gl, B = this.bk, g = [], add = (x, y, z, r, c, k, ar = 1) => { y *= B; if (y > .5 && y < 250 && g.length < 96 * 8) { const f = Math.exp(-Math.pow(y / 190, 1.3)) * k; g.push(x, y * B, z, r, c[0] * f, c[1] * f, c[2] * f, ar); } }, s0 = Math.floor(this.y / SEG);
+    for (let i = 0, s = s0; i < (B < 0 ? 4 : 6); i++, s += B) for (const [sd, x] of [['R', this.m.lampX[1]], ['L', this.m.lampX[0]]]) for (const u of this.m.lamps[sd]) add(x, s * SEG + u - this.y, 7.42, 2.3, this.lc, 3.4);
+    for (const c of this.traffic) for (const [q, , col, e] of this.m.cars[c.k].e) { if (e < 1.05) continue; const on = c.x < -2, d = on ? -1 : 1, front = q[1] > 2.5, y = c.y + d * q[1]; if (front !== (B > 0 ? on : !on)) continue; const br = front ? 1.5 : 1 + this.brk * (c === this.traffic[0] ? 1.3 : 0); add(c.x + d * q[0], y, q[2], front ? 1.25 : .62, col, (front ? 3.2 : 1.5) * br * (e < 1.6 ? .3 : 1)); }
     if (!g.length) return; const p = this.use('glow'); this.common(p, mir); gl.bindVertexArray(this.gv); gl.bindBuffer(gl.ARRAY_BUFFER, this.gb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(g)); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.length / 8); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  pass(t, d) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); gl.viewport(0, 0, t.w, t.h); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); }
+  mips(t) { const gl = this.gl; gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.generateMipmap(gl.TEXTURE_2D); }
+  road(o, ref, w, h) {
+    const gl = this.gl, p = this.use('road'); this.common(p, 1); this.bind(p, 'tRef', ref.t, 0); this.bind(p, 'tL', this.rl, 1); this.bind(p, 'tA', this.ra, 2); this.bind(p, 'tN', this.nz, 3); gl.uniform4f(p.u.uRd, this.m.road[0], this.m.road[1], 0, 0); gl.uniform2f(p.u.uRes, w, h); gl.uniform1f(p.u.uWet, .55 + .45 * o.rain);
+    gl.uniform4fv(p.u.uCar, this.traffic.flatMap(c => { const l = c.k === 'bus' ? 4.75 : 2.3; return [c.x, c.y + (c.x < -2 ? -l : l), c.k === 'bus' ? 1.2 : .9, l]; })); gl.bindVertexArray(this.vao0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   /* o: {dt, speed(m/s), lamp:'#', vfd:'#', rain 0~1, play, still} */
   frame(o) {
@@ -202,20 +210,23 @@ export class Car3D {
     this.v += (o.speed - this.v) * Math.min(1, dt * .8); const sp = this.v; this.y += sp * dt; if (this.y > LOOP * 50) this.y -= LOOP * 50;
     this.cx = .10 * Math.sin(T * .21) + .05 * Math.sin(T * .47); const am = o.still ? 0 : Math.min(1, sp / 11); this.bob = am * (.007 * Math.sin(T * 5.3) + .004 * Math.sin(T * 9.1 + 1)); this.shk = [am * .0004 * Math.sin(T * 7.7), am * (.0007 * Math.sin(T * 6.1) + .0004 * Math.sin(T * 13.3))];
     this.brk = Math.max(0, Math.sin(T * .17) - .8) * 5; const k = sp / 11;
-    this.traffic.forEach((c, i) => { if (!i) c.y = 20 + 5.5 * Math.sin(T * .17) + 2 * Math.sin(T * .39); else if (c.x > 0) { c.y += c.s * k * dt; if (c.y < -16) c.y += 240; } else { c.y -= (sp + 10 * c.s * Math.min(1, .25 + k)) * dt; if (c.y < -16) c.y += 235 + 50 * Math.abs(Math.sin(T)); } });
-    // 1) 도로에 비칠 거리
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.ref.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.refD); gl.viewport(0, 0, this.ref.w, this.ref.h); gl.clear(gl.DEPTH_BUFFER_BIT); this.scene(-1); this.glows(-1); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.ref.t); gl.generateMipmap(gl.TEXTURE_2D);
-    // 2) 창밖
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb2); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.msC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.msD); gl.viewport(0, 0, this.rw, this.rh); gl.clear(gl.DEPTH_BUFFER_BIT); this.scene(1);
-    let p = this.use('road'); this.common(p, 1); this.bind(p, 'tRef', this.ref.t, 0); this.bind(p, 'tL', this.rl, 1); this.bind(p, 'tA', this.ra, 2); this.bind(p, 'tN', this.nz, 3); gl.uniform4f(p.u.uRd, this.m.road[0], this.m.road[1], 0, 0); gl.uniform2f(p.u.uRes, this.rw, this.rh); gl.uniform1f(p.u.uWet, .55 + .45 * o.rain);
-    gl.uniform4fv(p.u.uCar, this.traffic.flatMap(c => { const l = c.k === 'bus' ? 4.75 : 2.3; return [c.x, c.y + (c.x < -2 ? -l : l), c.k === 'bus' ? 1.2 : .9, l]; })); gl.bindVertexArray(this.vao0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.glows(1);
+    this.traffic.forEach((c, i) => { if (!i) c.y = 20 + 5.5 * Math.sin(T * .17) + 2 * Math.sin(T * .39); else if (!c.x) c.y = -24 + 5 * Math.sin(T * .13 + 2); else if (c.x > 0) { c.y += c.s * k * dt; if (c.y < -100) c.y += 324; } else { c.y -= (sp + 10 * c.s * Math.min(1, .25 + k)) * dt; if (c.y < -100) c.y += 319 + 50 * Math.abs(Math.sin(T)); } });
+    // 1) 룸미러에 비칠 뒤쪽 거리 (두 장에 한 번)
+    if (!(this.fresh++ % 2) || o.still) {
+      this.bk = -1; const m = this.m.g.mir, asp = (m[1][0] - m[0][0]) * 1.6 / (m[3][1] - m[0][1]), tx = .42; this.MP = [1 / tx, asp / tx, 0, -.12];
+      this.pass(this.mr, this.mrD); this.scene(-1); this.glows(-1); this.mips(this.mr);
+      this.pass(this.mm, this.mmD); this.scene(1); this.road(o, this.mr, 768, 192); this.glows(1); this.mips(this.mm);
+    }
+    // 2) 도로에 비칠 거리, 창밖
+    this.bk = 1; this.pass(this.ref, this.refD); this.scene(-1); this.glows(-1); this.mips(this.ref);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb2); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.msC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.msD); gl.viewport(0, 0, this.rw, this.rh); gl.clear(gl.DEPTH_BUFFER_BIT); this.scene(1); this.road(o, this.ref, this.rw, this.rh); this.glows(1);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fb2); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.main.t, 0); gl.blitFramebuffer(0, 0, this.rw, this.rh, 0, 0, this.rw, this.rh, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, this.main.t); gl.generateMipmap(gl.TEXTURE_2D);
     // 3) 빛 번짐
-    gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); p = this.use('down'); let src = this.main; for (const b of this.bl) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.t, 0); gl.viewport(0, 0, b.w, b.h); this.bind(p, 't0', src.t, 0); gl.uniform2f(p.u.px, 1 / src.w, 1 / src.h); this.tri(); src = b; }
+    gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); let p = this.use('down'), src = this.main; for (const b of this.bl) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.t, 0); gl.viewport(0, 0, b.w, b.h); this.bind(p, 't0', src.t, 0); gl.uniform2f(p.u.px, 1 / src.w, 1 / src.h); this.tri(); src = b; }
     p = this.use('up'); gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.blendColor(0, 0, 0, .55); for (let i = this.bl.length - 1; i > 0; i--) { const a = this.bl[i], b = this.bl[i - 1]; gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.t, 0); gl.viewport(0, 0, b.w, b.h); this.bind(p, 't0', a.t, 0); gl.uniform2f(p.u.px, 1 / a.w, 1 / a.h); gl.uniform1f(p.u.uG, 1); this.tri(); } gl.disable(gl.BLEND);
     // 4) 유리와 실내
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.cv.width, this.cv.height); p = this.use('fin'); const u = p.u, r = this.r, g = this.m.g;
-    this.bind(p, 'tW', this.main.t, 0); this.bind(p, 'tB', this.bl[0].t, 1); this.bind(p, 'tA', this.iA, 2); this.bind(p, 'tR', this.iR, 3); this.bind(p, 'tL', this.iL, 4); this.bind(p, 'tC', this.iC, 5);
+    this.bind(p, 'tW', this.main.t, 0); this.bind(p, 'tB', this.bl[0].t, 1); this.bind(p, 'tA', this.iA, 2); this.bind(p, 'tR', this.iR, 3); this.bind(p, 'tL', this.iL, 4); this.bind(p, 'tC', this.iC, 5); this.bind(p, 'tM', this.mm.t, 6);
     gl.uniform2f(u.uV, this.W, this.H); gl.uniform4f(u.uR, r.x, r.y, r.w, r.h); gl.uniform1f(u.uT, T); gl.uniform1f(u.uRain, o.rain * .64); gl.uniform1f(u.uSpd, o.still ? 0 : k); this.wip = o.still ? 5 : T % 9; gl.uniform1f(u.uWip, this.wip); gl.uniform4f(u.uWa, .36, .372, .30, 72); gl.uniform4f(u.uWb, .70, .372, .30, 72); gl.uniform1f(u.uVer, (r.y + r.h * g.hoodY) / this.H);
     gl.uniform2fv(u.uVp, this.vp); gl.uniform2fv(u.uShk, this.shk); const m = g.mir; gl.uniform4f(u.uM0, m[0][0], m[0][1], m[1][0] - m[0][0], m[3][1] - m[0][1]); gl.uniform2f(u.uM1, (m[1][1] - m[0][1]) / (m[1][0] - m[0][0]), 0);
     // 가로등이 지나갈 때마다 실내 조명 세기
