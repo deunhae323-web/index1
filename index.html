@@ -492,119 +492,42 @@ body.lists-pinned.pl-right #topbar { top: auto; bottom: 3.6vh; right: 24px; }
 #segTheme { display: grid; grid-template-columns: repeat(4, 1fr); }
 #themeOpts[data-t="car"] [data-for="car"], #themeOpts[data-t="jukebox"] [data-for="jukebox"] { display: block; }
 
-/* ───────────────── 80년대 자동차 안 (밤 고속도로) ───────────────── */
-#carScene { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: none; overflow: hidden; --spd: 1; --vfd: #7dffb0; --lc: #ffad4a; }
+/* ───────────────── 80년대 자동차 안 (비 오는 밤거리, 그림은 car/ 폴더와 car3d.js) ───────────────── */
+#carScene { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: none; overflow: hidden; background: #050409; --vfd: #7dffb0; }
 body.theme-car #carScene { display: block; }
-#carScene .sky { position: absolute; inset: 0 0 53vh 0;
-  background: radial-gradient(ellipse 70% 40% at 50% 100%, color-mix(in srgb, var(--c1) 22%, rgba(255,120,60,.35)), transparent 70%),
-              linear-gradient(180deg, #02040b 0%, #070b1d 40%, #1a1634 80%, #3a2236 100%); }
-#carScene .stars { position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
-#carScene .ground { position: absolute; left: 0; right: 0; top: 47vh; bottom: 0; background: linear-gradient(180deg, #0c0b10, #050507); }
-#carScene .skyline { position: absolute; left: 0; right: 0; top: 34vh; height: 13.2vh; overflow: hidden; }
-#carScene .skyline .strip { display: flex; width: 200%; height: 100%; animation: drift calc(160s / var(--spd)) linear infinite; }
-#carScene .skyline svg { width: 50%; height: 100%; }
-@keyframes drift { to { transform: translateX(-50%); } }
-#carScene .blink { animation: blink 2.4s steps(1) infinite; }
-@keyframes blink { 50% { opacity: .1; } }
-#carScene .road { position: absolute; left: 50%; top: 47vh; width: 300vw; height: 53vh; translate: -50% 0; perspective: 18vh; perspective-origin: 50% 0; overflow: hidden; }
-#carScene .plane { position: absolute; left: 0; right: 0; top: 0; height: 600vh; transform-origin: 50% 0; transform: rotateX(79deg); overflow: hidden;
-  background: linear-gradient(90deg, transparent 0 43.6%, #1b1b20 43.6% 52.8%, transparent 52.8%); }
-#carScene .lane { position: absolute; left: 47.9%; width: .26%; top: -20vh; bottom: 0; animation: lane calc(.7s / var(--spd)) linear infinite;
-  background: repeating-linear-gradient(180deg, #e9e3c9 0 4vh, transparent 4vh 11vh); }
-@keyframes lane { to { transform: translateY(11vh); } }
-#carScene .edge { position: absolute; top: 0; bottom: 0; width: .15%; background: rgba(240,235,215,.55); }
-#carScene .edge.l { left: 44.2%; width: .32%; background: repeating-linear-gradient(90deg, rgba(232,190,70,.75) 0 35%, transparent 35% 65%, rgba(232,190,70,.75) 65%); }
-#carScene .edge.r { left: 51.9%; }
-#carScene .tail { position: absolute; left: 49.4vw; top: 46.6vh; display: flex; gap: 1.1vh; animation: tailsway 9s ease-in-out infinite alternate; }
-#carScene .tail i { width: .7vh; height: .45vh; border-radius: 2px; background: #ff3b30; box-shadow: 0 0 .8vh #ff3b30, 0 0 2vh rgba(255,40,30,.6); }
-@keyframes tailsway { to { transform: translateX(-1.2vw) scale(1.1); } }
-#carScene .lamps i { position: absolute; left: 0; top: 0; width: 12vh; height: 60vh; transform-origin: 0 0; opacity: 0;
-  animation: var(--an) calc(3.2s / var(--spd)) cubic-bezier(.8,0,1,1) infinite; animation-delay: calc(var(--k) * -.8s / var(--spd)); }
-#carScene .lamps.r i { --an: lampR; }
-#carScene .lamps.l i { --an: lampL; }
-#carScene .lamps i::before { content: ''; position: absolute; left: 1vh; top: 0; width: .8vh; height: 100%; background: linear-gradient(90deg, #1b1b20, #3a3a42, #121216); }
-#carScene .lamps.r i::before { left: 9vh; }
-#carScene .lamps i::after { content: ''; position: absolute; left: 0; top: -1.2vh; width: 10vh; height: 2.4vh; border-radius: 1vh;
-  background: radial-gradient(ellipse at 50% 60%, #fff3d6 0 18%, var(--lc) 32%, transparent 70%); box-shadow: 0 0 6vh 2vh color-mix(in srgb, var(--lc) 45%, transparent); }
-@keyframes lampR { 0% { transform: translate(51vw, 43.6vh) scale(.03); opacity: 0; } 12% { opacity: 1; } 100% { transform: translate(112vw, -40vh) scale(1.7); opacity: 1; } }
-@keyframes lampL { 0% { transform: translate(48.6vw, 43.6vh) scale(.03); opacity: 0; } 12% { opacity: 1; } 100% { transform: translate(-30vw, -40vh) scale(1.7); opacity: 1; } }
-#carScene .sweep { position: absolute; inset: 0 0 38vh 0; overflow: hidden; }
-#carScene .sweep i { position: absolute; top: 0; bottom: 0; width: 50vw; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--lc) 10%, transparent), transparent);
-  animation: sweep calc(.8s / var(--spd)) linear infinite; }
-@keyframes sweep { from { transform: translateX(-50vw); } to { transform: translateX(100vw); } }
-/* 앞유리 틀 */
-#carScene .glassref { position: absolute; inset: 0 0 38vh 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.035) 40%, transparent 48%), linear-gradient(180deg, rgba(120,140,180,.06), transparent 40%); }
-#carScene .pillar { position: absolute; top: -6vh; width: 15vw; height: 76vh; background: linear-gradient(90deg, #040405, #121217 70%, #1b1b21); }
-#carScene .pillar.l { left: -7vw; transform: skewX(-15deg); }
-#carScene .pillar.r { right: -7vw; transform: skewX(15deg); background: linear-gradient(270deg, #040405, #121217 70%, #1b1b21); }
-#carScene .header { position: absolute; left: 0; right: 0; top: 0; height: 7vh; background: linear-gradient(180deg, #050506, #111116 80%, rgba(17,17,22,0)); }
-#carScene .mirror { position: absolute; left: 50%; top: 3.2vh; width: 26vh; height: 7.5vh; translate: -50% 0; border-radius: 2vh; background: #0c0c10; box-shadow: 0 .6vh 1.4vh rgba(0,0,0,.6), inset 0 0 0 .5vh #18181d; }
-#carScene .mirror::before { content: ''; position: absolute; inset: .7vh; border-radius: 1.4vh; background: linear-gradient(160deg, #2a2a38, #0d0d14 60%), radial-gradient(ellipse at 70% 60%, rgba(255,170,90,.25), transparent 60%); }
-#carScene .mirror::after { content: ''; position: absolute; left: 50%; top: -3.2vh; width: 1.2vh; height: 3.4vh; translate: -50% 0; background: #0c0c10; }
-#carScene .fresh { position: absolute; left: calc(50% - 10vh); top: 10.4vh; width: 4vh; transform-origin: 50% 0; animation: freshsway 3.6s ease-in-out infinite alternate; }
-#carScene .fresh::before { content: ''; display: block; margin: 0 auto; width: 1px; height: 4vh; background: #ddd; }
-#carScene .fresh i { display: block; width: 4vh; height: 5.5vh; background: #2f6b3d; clip-path: polygon(50% 0, 75% 30%, 62% 30%, 85% 60%, 66% 60%, 92% 92%, 56% 92%, 56% 100%, 44% 100%, 44% 92%, 8% 92%, 34% 60%, 15% 60%, 38% 30%, 25% 30%); filter: brightness(.6); }
-@keyframes freshsway { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
-/* 선바이저 + 커버 사진 */
-#carScene .visor { position: absolute; left: 4vw; top: 0; width: 40vw; height: 17vh; border-radius: 0 0 3vh 3vh;
-  background: linear-gradient(180deg, #2b2a2e, #1d1c20); box-shadow: 0 1vh 2.4vh rgba(0,0,0,.6), inset 0 -.4vh 0 rgba(255,255,255,.04); }
-#carScene .visor::before { content: ''; position: absolute; inset: 1vh; border-radius: 0 0 2.2vh 2.2vh; border: 1px dashed rgba(255,255,255,.13); border-top: none; }
-#carScene .photo { position: absolute; right: 9%; top: 2.2vh; width: 13vh; padding: .7vh .7vh 2.8vh; background: #f4efe3; transform: rotate(-5deg); box-shadow: 0 .6vh 1.2vh rgba(0,0,0,.55); }
-#carScene .photo .cover-bg { aspect-ratio: 1; }
-#carScene .photo span { position: absolute; left: 0; right: 0; bottom: .3vh; text-align: center; font-family: 'Nanum Pen Script', cursive; font-size: 2vh; color: #2f3a66; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .6vh; }
-#carScene .strap { position: absolute; right: calc(9% + 10.4vh); top: 0; bottom: 0; width: 2.4vh; background: repeating-linear-gradient(180deg, #2d2c31 0 .4vh, #212024 .4vh .8vh); box-shadow: 0 0 .6vh rgba(0,0,0,.6); z-index: 1; }
-/* 대시보드 */
-#carScene .board { position: absolute; left: -6vw; right: -6vw; bottom: 0; height: 40vh; border-radius: 50% 50% 0 0 / 13vh 13vh 0 0;
-  background: radial-gradient(ellipse 60% 50% at 50% 0%, #2a2a31, #141418 65%, #0a0a0c); box-shadow: 0 -1vh 3vh rgba(0,0,0,.65), inset 0 .3vh 0 rgba(255,255,255,.07); }
-#carScene .board::before { content: ''; position: absolute; left: 10%; right: 10%; top: 1.4vh; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--vfd) 45%, transparent), transparent); }
-#carScene .cluster { position: absolute; left: 9vw; bottom: 15vh; display: flex; align-items: flex-end; gap: 1.6vh; padding: 1.4vh 2vh; border-radius: 3vh 3vh 1vh 1vh; background: #08080a; box-shadow: inset 0 1vh 2vh rgba(0,0,0,.9), 0 -1px 0 rgba(255,255,255,.08); }
-#carScene .gauge { position: relative; width: 15vh; aspect-ratio: 1; border-radius: 50%;
-  background: repeating-conic-gradient(from -130deg, color-mix(in srgb, var(--vfd) 80%, #fff) 0 .8deg, transparent .8deg 13deg) , radial-gradient(circle, #0d1512 0 62%, #0a0f0d 63%);
-  -webkit-mask-image: radial-gradient(circle, #000 70%, transparent 71%); mask-image: radial-gradient(circle, #000 70%, transparent 71%);
-  box-shadow: 0 0 2vh color-mix(in srgb, var(--vfd) 25%, transparent); }
-#carScene .gauge.small { width: 11vh; }
-#carScene .gwrap { position: relative; }
-#carScene .gwrap span { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font-family: 'VT323', monospace; font-size: 1.5vh; color: var(--vfd); opacity: .8; letter-spacing: .1em; }
-#carScene .needle { position: absolute; left: 50%; bottom: 50%; width: .5vh; height: 42%; margin-left: -.25vh; transform-origin: 50% 100%; border-radius: .3vh; background: #ff5a2a; box-shadow: 0 0 .8vh #ff5a2a;
-  transform: rotate(var(--r, 0deg)); animation: wob 2.3s ease-in-out infinite alternate; }
-@keyframes wob { from { transform: rotate(calc(var(--r) - 2deg)); } to { transform: rotate(calc(var(--r) + 3deg)); } }
-#carScene .stereo { position: absolute; left: 50%; bottom: 15vh; width: 46vh; translate: -50% 0; padding: 1.2vh; border-radius: .8vh;
-  background: linear-gradient(180deg, #1d1d22, #0c0c0f); box-shadow: 0 0 0 .3vh #8a8f93, 0 0 0 .55vh #1a1a1e, 0 1vh 2vh rgba(0,0,0,.7); }
-#carScene .vfd { height: 7.6vh; padding: .5vh 1.2vh; border-radius: .5vh; background: radial-gradient(ellipse at 50% 40%, #06231a, #021108); box-shadow: inset 0 .4vh 1vh rgba(0,0,0,.9);
-  color: var(--vfd); font-family: 'VT323', ui-monospace, monospace; text-shadow: 0 0 .6vh var(--vfd); overflow: hidden; }
-#carScene .vfd .row1 { display: flex; justify-content: space-between; font-size: 1.8vh; line-height: 1; opacity: .85; }
-#carScene .marq { margin-top: .4vh; overflow: hidden; white-space: nowrap; font-size: 3vh; line-height: 1; }
-#carScene .marq span { display: inline-block; padding-left: 100%; animation: marq var(--md, 12s) linear infinite; }
-@keyframes marq { to { transform: translateX(-100%); } }
-body.paused #carScene .marq span { animation-play-state: paused; }
-#carScene .bars { display: flex; gap: .35vh; align-items: flex-end; height: 1.3vh; margin-top: .3vh; }
-#carScene .bars i { width: .9vh; height: 100%; background: currentColor; transform-origin: bottom; animation: eq var(--d) ease-in-out infinite alternate; }
+#carScene .pic { position: absolute; left: var(--cx); top: var(--cy); width: var(--cw); height: var(--ch); --u: calc(var(--ch) / 1000); }
+#carFlat { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+#carGL { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease; } #carScene.gl #carGL { opacity: 1; }
+#carScene .pic > * { position: absolute; }
+#carFresh { left: 44.2%; top: 11.4%; height: 19%; aspect-ratio: 13 / 25; translate: -50% 0; background: center / 100% 100% no-repeat; filter: brightness(.62); transform-origin: 50% 0; animation: freshsway 2.9s ease-in-out infinite alternate; }
+@keyframes freshsway { from { transform: rotate(-2.6deg); } to { transform: rotate(3.2deg); } }
+#carCover, #carCap { left: 0; top: 0; width: 100px; transform-origin: 0 0; backface-visibility: hidden; }
+#carCover { height: 100px; mix-blend-mode: multiply; }
+#carCap { height: 20px; display: grid; place-items: center; font: 17px/1 'Nanum Pen Script', cursive; color: #20264a; white-space: nowrap; overflow: hidden; opacity: .8; }
+#carCap span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#carVfd { overflow: hidden; color: var(--vfd); font-family: 'VT323', 'Noto Sans KR', monospace; text-shadow: 0 0 calc(6 * var(--u)) color-mix(in srgb, var(--vfd) 75%, transparent), 0 0 calc(18 * var(--u)) color-mix(in srgb, var(--vfd) 45%, transparent); display: flex; flex-direction: column; justify-content: center; padding: 0 calc(9 * var(--u)); box-sizing: border-box; }
+#carVfd::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px), linear-gradient(175deg, rgba(255,255,255,.07), transparent 38%); }
+#carVfd .row1 { display: flex; align-items: center; gap: calc(10 * var(--u)); font-size: calc(14 * var(--u)); line-height: 1; opacity: .85; } #carVfd .row1 span:last-child { margin-left: auto; }
+#carVfd .bars { display: flex; gap: calc(2 * var(--u)); align-items: flex-end; height: calc(10 * var(--u)); }
+#carVfd .bars i { width: calc(5 * var(--u)); height: 100%; background: currentColor; transform-origin: bottom; animation: eq var(--d) ease-in-out infinite alternate; }
 @keyframes eq { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
-body.paused #carScene .bars i { animation-play-state: paused; transform: scaleY(.1); }
-#carScene .deck { display: flex; align-items: center; gap: 1vh; margin-top: 1vh; }
-#carScene .knob { width: 4.6vh; aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(#e6e6e6 0 6deg, #5d6267 6deg 12deg); position: relative; box-shadow: 0 .3vh .6vh rgba(0,0,0,.7); }
-#carScene .knob::after { content: ''; position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #8a8f93 70%); }
-#carScene .slot { flex: 1; height: 5vh; border-radius: .4vh; background: #050506; box-shadow: inset 0 .4vh .8vh rgba(0,0,0,.95); padding: .6vh 1vh; overflow: hidden; }
-#carScene .tape { height: 100%; border-radius: .3vh; background: linear-gradient(180deg, #d9452b 0 20%, #ef7d24 20% 40%, #f4b23a 40% 60%, #efe4c8 60%); display: flex; justify-content: center; gap: 4vh; align-items: center; opacity: .9; }
-#carScene .tape i { width: 2.4vh; aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(#eee 0 25deg, #1a1a1a 25deg 60deg); box-shadow: 0 0 0 .3vh #1a1a1a; animation: reel 1.4s linear infinite; animation-play-state: paused; }
-body.playing #carScene .tape i { animation-play-state: running; }
+body.paused #carVfd .bars i { animation-play-state: paused; transform: scaleY(.1); }
+#carVfd .marq { overflow: hidden; white-space: nowrap; font-size: calc(27 * var(--u)); line-height: 1.12; }
+#carVfd .marq span { display: inline-block; padding-left: 100%; animation: marq var(--md, 12s) linear infinite; }
+@keyframes marq { to { transform: translateX(-100%); } }
+body.paused #carVfd .marq span { animation-play-state: paused; }
+#carScene .needle { width: calc(3.2 * var(--u)); margin-left: calc(-1.6 * var(--u)); transform-origin: 50% 100%; border-radius: 2px; background: linear-gradient(#ff7a3a, #ff3c12); box-shadow: 0 0 calc(7 * var(--u)) rgba(255,80,30,.8); }
+#carScene .needle::after { content: ''; position: absolute; left: 50%; bottom: calc(-7 * var(--u)); width: calc(14 * var(--u)); height: calc(14 * var(--u)); translate: -50% 0; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #4a4a50, #0c0c0e 70%); }
+#carScene .reel { border-radius: 50%; background: radial-gradient(circle, #050506 0 34%, transparent 36%), repeating-conic-gradient(#d8d5cc 0 24deg, #050506 24deg 60deg); animation: reel 1.7s linear infinite; animation-play-state: paused; }
 @keyframes reel { to { transform: rotate(360deg); } }
-#carScene .btns { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4vh; margin-top: .9vh; }
-#carScene .btns b { height: 2.2vh; border-radius: .3vh; background: linear-gradient(180deg, #fbfbfb 0%, #cfd2d4 18%, #7d8286 36%, #eef0f1 52%, #6a6f73 70%, #b9bec1 86%, #f5f6f7 100%); font: 700 1.3vh system-ui; color: #222; display: grid; place-items: center; box-shadow: 0 .2vh 0 #333; }
-#carScene .vent { position: absolute; bottom: 19vh; width: 14vh; height: 6vh; border-radius: 1vh; background: repeating-linear-gradient(180deg, #2a2a30 0 .5vh, #0b0b0d .5vh 1.1vh); box-shadow: inset 0 0 0 .4vh #1a1a1f, 0 0 0 .2vh #6a6f73; }
-#carScene .vent.l { left: calc(50% - 40vh); } #carScene .vent.r { left: calc(50% + 26vh); }
-#carScene .wheel { position: absolute; left: 2vw; bottom: -33vh; width: 60vh; aspect-ratio: 1; border-radius: 50%; border: 5.2vh solid #101013;
-  box-shadow: 0 0 0 .2vh #2a2a30 inset, 0 -1vh 3vh rgba(0,0,0,.7), inset 0 0 2vh rgba(0,0,0,.8); animation: steer 7s ease-in-out infinite alternate; }
-#carScene .wheel::before { content: ''; position: absolute; left: 0; right: 0; top: 33%; height: 7vh; background: linear-gradient(180deg, #1c1c21, #0c0c0f); border-radius: 2vh; }
-#carScene .wheel::after { content: ''; position: absolute; left: 50%; top: 27%; width: 18vh; height: 15vh; translate: -50% 0; border-radius: 4vh; background: radial-gradient(ellipse at 50% 30%, #2a2a31, #0d0d10); box-shadow: inset 0 .3vh 0 rgba(255,255,255,.06); }
-@keyframes steer { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
-#carScene .grain { position: absolute; inset: 0; opacity: .08; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .8 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
-/* 차 안일 때 배치: 시계·가사는 앞유리 오른쪽, 재생바는 조수석 쪽 */
+body.playing #carScene .reel { animation-play-state: running; }
+#carScene .shade { position: absolute; inset: 0; background: radial-gradient(ellipse 30% 30% at 69% 21%, rgba(6,4,14,.62), transparent 100%), radial-gradient(ellipse 34% 20% at 69% 47%, rgba(6,4,14,.5), transparent 100%); }
+@media (prefers-reduced-motion: reduce) { #carScene * { animation: none !important; } #carVfd .marq span { padding-left: 0; } }
 body.theme-car #side { padding-bottom: 40vh; padding-top: 6vh; }
 body.theme-car #lyrics { height: 24vh; }
 body.theme-car #clock .time { font-size: clamp(54px, 6vw, 110px); }
 body.theme-car #player { left: auto; right: 2.5vw; transform: none; width: min(460px, 32vw); }
-@media (prefers-reduced-motion: reduce) { #carScene * { animation: none !important; } }
+@media (orientation: portrait) { body.theme-car #player { right: 4vw; width: 92vw; } #carFresh { display: none; } }
 
 /* ───────────────── 주크박스 테마: 밤의 다이너 (3D로 구운 방 + 네온은 실시간으로 색칠) ───────────────── */
 #jbScene { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: none; overflow: hidden; background: #0a0405; }
@@ -833,14 +756,6 @@ body.theme-city #lyrics .line.active { color: #fff; font-weight: 400; text-shado
 body.theme-city #lyrics .line.near { color: #cfe6ff; }
 body.theme-city #player { left: 2.5vw; transform: none; width: min(460px, 30vw); background: rgba(6,14,30,.55); border-color: rgba(120,180,255,.3); }
 @media (prefers-reduced-motion: reduce) { #cityScene * { animation: none !important; } }
-
-
-
-
-.knob { width: calc(var(--rw) * .085); aspect-ratio: 1; border-radius: 50%; position: relative;
-  background: radial-gradient(circle at 35% 30%, #f6f2ea, #b9b2a6 55%, #6f685e); box-shadow: 0 4px 10px rgba(0,0,0,.45), inset 0 -3px 6px rgba(0,0,0,.3);
-  transform: rotate(var(--kr, 0deg)); transition: transform 1s linear; }
-.knob::after { content: ''; position: absolute; left: 50%; top: 10%; width: 8%; height: 30%; translate: -50% 0; border-radius: 2px; background: #3b2a1c; }
 
 /* ───────────────── 앨범 플로우 (입체 캐러셀) ───────────────── */
 #stage[data-theme="flow"] #flow { display: flex; }
@@ -1324,30 +1239,12 @@ body.theme-city #lyrics .line.active { text-shadow: 0 1px 3px rgba(0,2,10,.95), 
 <canvas id="bg" width="40" height="23" aria-hidden="true"></canvas>
 <div id="grain"></div>
 <div id="vignette"></div>
-<div id="carScene" aria-hidden="true">
-  <div class="sky"></div><div class="stars" id="carStars"></div><div class="ground"></div>
-  <div class="skyline"><div class="strip" id="carSkyline"></div></div>
-  <div class="road"><div class="plane"><div class="lane"></div><div class="edge l"></div><div class="edge r"></div></div></div>
-  <div class="tail"><i></i><i></i></div>
-  <div class="lamps l"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i></div>
-  <div class="lamps r"><i style="--k:.5"></i><i style="--k:1.5"></i><i style="--k:2.5"></i><i style="--k:3.5"></i></div>
-  <div class="sweep"><i></i></div>
-  <div class="glassref"></div>
-  <div class="pillar l"></div><div class="pillar r"></div><div class="header"></div>
-  <div class="mirror"></div><div class="fresh"><i></i></div>
-  <div class="visor"><div class="photo"><div class="cover-bg"></div><span id="carPhotoCap"></span></div><div class="strap"></div></div>
-  <div class="board">
-    <div class="cluster"><div class="gwrap"><div class="gauge"></div><i class="needle" style="--r:-15deg"></i><span>km/h</span></div><div class="gwrap"><div class="gauge small"></div><i class="needle" style="--r:-40deg;animation-duration:1.1s"></i><span>RPM</span></div></div>
-    <div class="vent l"></div><div class="vent r"></div>
-    <div class="stereo">
-      <div class="vfd"><div class="row1"><span id="carMode">TAPE ▶ SIDE A</span><span id="carClock">00:00</span></div><div class="marq"><span id="carMarq"></span></div>
-        <div class="bars"><i style="--d:.32s"></i><i style="--d:.45s"></i><i style="--d:.28s"></i><i style="--d:.5s"></i><i style="--d:.36s"></i><i style="--d:.41s"></i><i style="--d:.3s"></i><i style="--d:.55s"></i><i style="--d:.34s"></i><i style="--d:.47s"></i><i style="--d:.29s"></i><i style="--d:.52s"></i><i style="--d:.38s"></i><i style="--d:.44s"></i></div></div>
-      <div class="deck"><div class="knob"></div><div class="slot"><div class="tape"><i></i><i></i></div></div><div class="knob"></div></div>
-      <div class="btns"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b></div>
-    </div>
-  </div>
-  <div class="wheel"></div>
-  <div class="grain"></div>
+<div id="carScene" aria-hidden="true"><div class="pic"><div id="carFlat"></div></div><canvas id="carGL"></canvas>
+  <div class="pic">
+    <div id="carFresh"></div><div id="carCover" class="cover-bg"></div><div id="carCap"><span id="carPhotoCap"></span></div>
+    <div id="carVfd"><div class="row1"><span id="carMode">TAPE ▶ SIDE A</span><div class="bars"><i style="--d:0.32s"></i><i style="--d:0.45s"></i><i style="--d:0.28s"></i><i style="--d:0.5s"></i><i style="--d:0.36s"></i><i style="--d:0.41s"></i><i style="--d:0.3s"></i><i style="--d:0.55s"></i><i style="--d:0.34s"></i><i style="--d:0.47s"></i><i style="--d:0.29s"></i><i style="--d:0.52s"></i></div><span id="carClock">00:00</span></div><div class="marq"><span id="carMarq"></span></div></div>
+    <i class="needle" id="carNd0"></i><i class="needle" id="carNd1"></i><i class="reel" id="carRl0"></i><i class="reel" id="carRl1"></i>
+  </div><div class="shade"></div>
 </div>
 <div id="filmGrain" aria-hidden="true"></div>
 <div id="cityScene" aria-hidden="true">
@@ -1790,7 +1687,8 @@ body.theme-city #lyrics .line.active { text-shadow: 0 1px 3px rgba(0,2,10,.95), 
       <div class="seg small" id="segVfd"><button data-v="green">초록</button><button data-v="cyan">청록</button><button data-v="amber">호박</button></div>
       <div class="slab" style="margin-top:12px"><span>가로등</span></div>
       <div class="seg small" id="segLamp"><button data-v="sodium">주황 나트륨</button><button data-v="white">흰색</button></div>
-      <p class="note" style="margin-top:6px">분위기 이펙트의 '비 오는 창가'를 같이 켜면 비 오는 밤 드라이브가 돼요.</p>
+      <label class="switch" style="margin-top:12px"><span>앞유리에 비</span><input type="checkbox" id="cCarRain"></label>
+      <p class="note" style="margin-top:6px">분위기 이펙트의 '비 오는 창가'를 같이 켜면 빗소리도 나요.</p>
     </div>
   </section>
   </div></details>
@@ -1994,7 +1892,7 @@ async function copy(text, okMsg) {
 
 /* ───────────────── 설정 상태 ───────────────── */
 const settings = Object.assign({ theme: CONFIG.DEFAULT_THEME, blur: CONFIG.BLUR_LEVEL, lyrics: true, rpm: CONFIG.LP_RPM, font: CONFIG.DEFAULT_FONT,
-  ls: 1, clock24: CONFIG.CLOCK_24H, edge: 1, motion: 1, shelf: CONFIG.SHOW_SHELF, night: true, shuffle: false, listPin: false, listSel: null, fx: 'none', cdRpm: 6, arm: true, rainbow: .85, ps: 1, lps: 1, cds: 1, psS: 1, lpsS: 1, cdsS: 1, sideS: 1, cap: true, fs: 1, tilt: 32, back: 15, carSpd: 1, cityWx: 'snow', cityMus: true, cityAmt: 1, cityCars: true, skyHolo: false, citySigns: true, itunesArt: true, lyrStyle: 'normal', lyrPos: {}, lyrLock: false, lyrSnap: 12, cityQ: 'mid', cityLight: 1, cityDen: 1, cityFog: 1, cityKoi: true, aeroBub: true, aeroFlare: true, aeroCity: true, aeroWind: 1, carVfd: 'green', carLamp: 'sodium', csColor: 'black', jbBulbs: true, csHand: true, reelRpm: 20, tvBody: 'wood', tvScan: .35, tvFish: .6, tvStatic: true, tvSnd: true, jbNeon: 'rainbow', jbBubbles: true, plSide: 'left', plW: 400, plSize: 1, plDim: .4, plCov: false, plNear: false, fxVol: .5, fxFollow: true }, store.get('settings', {}));
+  ls: 1, clock24: CONFIG.CLOCK_24H, edge: 1, motion: 1, shelf: CONFIG.SHOW_SHELF, night: true, shuffle: false, listPin: false, listSel: null, fx: 'none', cdRpm: 6, arm: true, rainbow: .85, ps: 1, lps: 1, cds: 1, psS: 1, lpsS: 1, cdsS: 1, sideS: 1, cap: true, fs: 1, tilt: 32, back: 15, carSpd: 1, carRain: true, cityWx: 'snow', cityMus: true, cityAmt: 1, cityCars: true, skyHolo: false, citySigns: true, itunesArt: true, lyrStyle: 'normal', lyrPos: {}, lyrLock: false, lyrSnap: 12, cityQ: 'mid', cityLight: 1, cityDen: 1, cityFog: 1, cityKoi: true, aeroBub: true, aeroFlare: true, aeroCity: true, aeroWind: 1, carVfd: 'green', carLamp: 'sodium', csColor: 'black', jbBulbs: true, csHand: true, reelRpm: 20, tvBody: 'wood', tvScan: .35, tvFish: .6, tvStatic: true, tvSnd: true, jbNeon: 'rainbow', jbBubbles: true, plSide: 'left', plW: 400, plSize: 1, plDim: .4, plCov: false, plNear: false, fxVol: .5, fxFollow: true }, store.get('settings', {}));
 
 /* ───────────────── 글씨체 프리셋 (고르면 그때 웹폰트를 불러옴) ───────────────── */
 const FONTS = {
@@ -3622,24 +3520,45 @@ $('#lTracks').addEventListener('click', e => { const r = e.target.closest('.tr')
 
 /* ═══════════════ 80년대 자동차 안 ═══════════════ */
 const car = {
+  V: '1', AR: 1.6,
+  G: { cover: [[0.10736, 0.02148], [0.20797, 0.03358], [0.216, 0.19725], [0.12048, 0.18634]], cap: [[0.12103, 0.19326], [0.21634, 0.20412], [0.21786, 0.23516], [0.12352, 0.22452]], vfd: [[0.40258, 0.65917], [0.59742, 0.65917], [0.59742, 0.71357], [0.40258, 0.71357]], g: [[0.17402, 0.70133, 0.04436], [0.27282, 0.70133, 0.03764]], reel: [[0.48166, 0.75396], [0.51834, 0.75396]], reelR: 0.00511 },   // 실내 그림 안에서의 자리 (비율)
+  /* 정사각형(100×h)을 네 모서리에 맞추는 원근 변환 */
+  quad(p, w, h, H) {
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = p.map(q => [q[0] * w, q[1] * h]), dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+    const det = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / det, k = (dx1 * sy - sx * dy1) / det, a = .01, b = 1 / H;
+    return `matrix3d(${[(x1 - x0 + g * x1) * a, (y1 - y0 + g * y1) * a, 0, g * a, (x3 - x0 + k * x3) * b, (y3 - y0 + k * y3) * b, 0, k * b, 0, 0, 1, 0, x0, y0, 0, 1].join()})`;
+  },
+  fit() {
+    const W = innerWidth, H = innerHeight, AR = this.AR, w = Math.max(W, H * AR), h = w / AR, x = W < H ? W / 2 - w * .5 : (W - w) / 2, cut = h - H, y = -(cut < h * .12 ? cut * .2 : h * .024 + (cut - h * .12) * .62), root = $('#carScene').style; this.r = { x, y, w, h };
+    for (const [k, v] of [['--cx', x], ['--cy', y], ['--cw', w], ['--ch', h]]) root.setProperty(k, v.toFixed(2) + 'px');
+    const G = this.G, put = (id, l, t, ww, hh) => { const s = $(id).style; s.left = l * 100 + '%'; s.top = t * 100 + '%'; s.width = ww * 100 + '%'; s.height = hh * 100 + '%'; };
+    $('#carCover').style.transform = this.quad(G.cover, w, h, 100); $('#carCap').style.transform = this.quad(G.cap, w, h, 20);
+    put('#carVfd', G.vfd[0][0], G.vfd[0][1], G.vfd[1][0] - G.vfd[0][0], G.vfd[3][1] - G.vfd[0][1]);
+    G.g.forEach(([gx, gy, r], i) => { const s = $('#carNd' + i).style, l = r * AR * .8; s.left = gx * 100 + '%'; s.top = (gy - l) * 100 + '%'; s.height = l * 100 + '%'; });
+    G.reel.forEach(([rx, ry], i) => put('#carRl' + i, rx - G.reelR, ry - G.reelR * AR, G.reelR * 2, G.reelR * 2 * AR));
+    if (this.gl3?.ready) this.gl3.resize(W, H, this.r, Math.min(2, devicePixelRatio || 1));
+  },
   build() {
-    if (this.built) return; this.built = true;
-    /* 도시 스카이라인 (불 켜진 창문들) */
-    let svg = '<svg viewBox="0 0 1000 140" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">', x = 0;
-    const r = (a, b) => a + Math.random() * (b - a);
-    while (x < 1000) {
-      const w = r(18, 55), h = r(25, 132), y = 140 - h;
-      svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="#0b0c14"/>`;
-      for (let wy = y + 5; wy < 136; wy += 7) for (let wx = x + 3; wx < x + w - 3; wx += 5)
-        if (Math.random() < .22) svg += `<rect x="${wx.toFixed(1)}" y="${wy.toFixed(1)}" width="2" height="3" fill="${Math.random() < .8 ? '#ffcf7a' : '#bfe3ff'}" opacity="${r(.45, .95).toFixed(2)}"/>`;
-      if (h > 115) svg += `<circle class="blink" cx="${(x + w / 2).toFixed(1)}" cy="${(y - 2).toFixed(1)}" r="1.6" fill="#ff3b30"/>`;
-      x += w + r(0, 6);
-    }
-    svg += '</svg>';
-    $('#carSkyline').innerHTML = svg + svg;
-    /* 별 */
-    const st = []; for (let i = 0; i < 70; i++) st.push(`${r(0, 100).toFixed(1)}vw ${r(0, 36).toFixed(1)}vh 0 ${Math.random() < .2 ? 1 : 0}px rgba(255,255,255,${r(.3, .9).toFixed(2)})`);
-    $('#carStars').style.boxShadow = st.join(',');
+    this.fit(); if (this.ready) return;
+    $('#carFlat').style.backgroundImage = `url("car/flat.webp?v=${this.V}")`; $('#carFresh').style.backgroundImage = `url("car/fresh.webp?v=${this.V}")`;   // 먼저 보이는 그림. WebGL2가 안 되는 기기에서는 이대로 씀
+    this.ready = (async () => {
+      try {
+        const m = await import(`./car3d.js?v=${this.V}`), cv = $('#carGL'), c = new m.Car3D(cv); await c.load(this.V); this.gl3 = c; this.fit(); this.last = 0; this.draw(performance.now(), .016); $('#carScene').classList.add('gl');
+        cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl3 = null; $('#carScene').classList.remove('gl'); }, { once: true });
+        cv.addEventListener('webglcontextrestored', () => { this.ready = null; if (settings.theme === 'car') this.build(); }, { once: true });
+      } catch (e) { console.warn('[car] 실시간으로 못 그려 정지 그림으로 표시', e && e.message); }
+    })();
+  },
+  draw(ts, dt) {
+    const c = this.gl3, spd = settings.carSpd * (S.playing ? 1 : .3); if (REDUCED && !this.dirty && ts - (this.still || 0) < 2000) return; this.still = ts; this.dirty = false;
+    c.frame({ dt, speed: REDUCED ? 0 : spd * 11, lamp: settings.carLamp === 'white' ? '#dfe9ff' : '#ff9a3c', vfd: { green: '#7dffb0', cyan: '#6fe8ff', amber: '#ffb347' }[settings.carVfd] || '#7dffb0', rain: settings.carRain === false ? 0 : 1, play: S.playing, still: REDUCED });
+    const v = c.v * 3.6, t = ts / 1000, rpm = 1.1 + (v % 34) / 17 + .05 * Math.sin(t * 7); $('#carNd0').style.transform = `rotate(${(-130 + 260 * v / 180 + .5 * Math.sin(t * 3)).toFixed(2)}deg)`; $('#carNd1').style.transform = `rotate(${(-130 + 260 * rpm / 8).toFixed(2)}deg)`;
+  },
+  /* 메인 루프에서 부름 */
+  tick(ts) {
+    if (!this.gl3) return; const gap = ts - (this.last || 0), min = WALLPAPER ? 1000 / CONFIG.FPS_WALLPAPER : this.half ? 30 : 0; if (gap < min - 2) return; this.last = ts;
+    if (gap < 250 && !WALLPAPER && !document.hidden) { if (!this.half && this.gl3.adapt(gap)) { this.fit(); if (this.gl3.scale <= .5) this.half = true; } }
+    this.draw(ts, Math.min(.1, gap / 1000));
   },
   update() {
     const t = S.track; if (!t) return;
@@ -3648,6 +3567,7 @@ const car = {
     $('#carPhotoCap').textContent = t.title;
   },
 };
+addEventListener('resize', () => { if (settings.theme === 'car') car.fit(); });
 
 /* ═══════════════ 네온룸 (눈 내리는 미래 도시가 보이는 아늑한 방) ═══════════════ */
 /* ═══ 네온 도시 원경: 빌딩 세 겹을 캔버스에 한 번만 그림 (공기 원근 · 층·기둥 디테일 · 빛 번짐) ═══
@@ -5171,9 +5091,7 @@ function applyVisualSettings() {
   r.setProperty('--pl-size', settings.plSize); r.setProperty('--pl-dim', settings.plDim); r.setProperty('--pl-weight', settings.plW);
   body.classList.toggle('no-arm', !settings.arm); body.classList.toggle('no-cap', !settings.cap);
   body.classList.toggle('pl-covers', !!settings.plCov); body.classList.toggle('pl-near', !!settings.plNear); body.classList.toggle('pl-right', settings.plSide === 'right');
-  { const cs = $('#carScene').style; cs.setProperty('--spd', settings.carSpd);
-    cs.setProperty('--vfd', { green: '#7dffb0', cyan: '#6fe8ff', amber: '#ffb347' }[settings.carVfd] || '#7dffb0');
-    cs.setProperty('--lc', settings.carLamp === 'white' ? '#dfe9ff' : '#ffad4a'); }
+  $('#carScene').style.setProperty('--vfd', { green: '#7dffb0', cyan: '#6fe8ff', amber: '#ffb347' }[settings.carVfd] || '#7dffb0'); car.dirty = true;
   if (settings.theme === 'flow' && typeof flow !== 'undefined') flow.go(flow.idx, true);
   spin.apply(); checkNight(); lastClock = ''; clockTick();
 }
@@ -5187,7 +5105,7 @@ function syncSettingsUI() {
   $('#rFs').value = settings.fs; $('#vFs').textContent = '×' + (+settings.fs).toFixed(2);
   $('#rTilt').value = settings.tilt; $('#vTilt').textContent = settings.tilt + '°';
   $('#rBack').value = settings.back; $('#vBack').textContent = settings.back ? settings.back + '초 뒤' : '안 돌아옴';
-  $$('#segNeon button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.jbNeon)); $('#cBubbles').checked = settings.jbBubbles; $('#cBulbs').checked = settings.jbBulbs;
+  $$('#segNeon button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.jbNeon)); $('#cBubbles').checked = settings.jbBubbles; $('#cBulbs').checked = settings.jbBulbs; $('#cCarRain').checked = settings.carRain !== false;
   $$('#segCityWx button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.cityWx));
   $('#rCityAmt').value = settings.cityAmt; $('#vCityAmt').textContent = '×' + (+settings.cityAmt).toFixed(1);
   $('#cCityKoi').checked = settings.cityKoi; $$('#segCityQ button').forEach(b => b.classList.toggle('on', b.dataset.v === (settings.cityQ || 'mid')));
@@ -5238,7 +5156,7 @@ const bindSeg = (id, key, after) => $(id).onclick = e => { const v = e.target.cl
 bindSeg('#segCityWx', 'cityWx', () => city.start()); bindSeg('#segCityQ', 'cityQ', () => { cityGL.scale = 1; cityGL.no3 = false; body.classList.remove('cflat'); cityGL.pc = null; city.start(); city.fit(); applyLyrStyle(); }); bindCheck('#cCityKoi', 'cityKoi', () => city.quality());
 bindRange('#rCityLight', 'cityLight', () => city.quality()); bindRange('#rCityDen', 'cityDen'); bindRange('#rCityFog', 'cityFog', () => city.quality()); bindRange('#rCityAmt', 'cityAmt', () => city.start()); bindCheck('#cCityCars', 'cityCars', () => city.start()); bindCheck('#cSkyHolo', 'skyHolo', () => city.start()); bindCheck('#cCityMus', 'cityMus'); bindCheck('#cSigns', 'citySigns', () => city.start());
 bindRange('#rCarSpd', 'carSpd'); bindSeg('#segVfd', 'carVfd'); bindSeg('#segLamp', 'carLamp');
-bindSeg('#segNeon', 'jbNeon'); bindCheck('#cBubbles', 'jbBubbles'); bindCheck('#cBulbs', 'jbBulbs');
+bindSeg('#segNeon', 'jbNeon'); bindCheck('#cBubbles', 'jbBubbles'); bindCheck('#cBulbs', 'jbBulbs'); bindCheck('#cCarRain', 'carRain');
 bindSeg('#segPlSide', 'plSide', () => settings.theme === 'flow' && setTimeout(() => flow.go(flow.idx, true), 500)); bindSeg('#segPlW', 'plW');
 bindRange('#rLs', 'ls', () => setTimeout(() => lyrics.update(S.pos(), true), 50));
 function applyLyrStyle() { ['dm', 'kara', 'type', 'cine', ...Object.keys(FX_MODES)].forEach(v => body.classList.toggle('lyr-' + v, settings.lyrStyle === v)); body.classList.toggle('lyr-fx', !!FX_MODES[settings.lyrStyle]);
@@ -5721,7 +5639,7 @@ function loop(ts) {
   if (document.hidden) { looping = false; return; }
   requestAnimationFrame(loop);
   fx.render(ts);
-  if (settings.theme === 'jukebox') jbScene.tick(ts);
+  if (settings.theme === 'jukebox') jbScene.tick(ts); else if (settings.theme === 'car') car.tick(ts);
   const fps = WALLPAPER ? CONFIG.FPS_WALLPAPER : CONFIG.FPS;
   if (ts - lastFrame < 1000 / fps - 3) return;
   lastFrame = ts;
