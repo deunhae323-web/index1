@@ -1170,13 +1170,23 @@ body.lyr-kara #lyrics:not(.plain) .line.active { max-width: calc(84% / 1.22) !im
 body.lyr-kara #lyrics:not(.plain) .line.active .lt { color: transparent; -webkit-text-fill-color: transparent; -webkit-box-decoration-break: slice; box-decoration-break: slice;
   background: linear-gradient(90deg, #fff calc(var(--p) * 100%), rgba(255,255,255,.32) calc(var(--p) * 100% + 2%)); -webkit-background-clip: text; background-clip: text; transition: --p .12s linear; }
 body.lyr-kara #lyrics:not(.plain) .line.near:not(.past) { opacity: .45 !important; transform: scale(.95) !important; }
-/* 타자기: 지금 줄이 한 글자씩 타이핑됨 */
-body.lyr-type #lyrics:not(.plain) .line { font-family: ui-monospace, 'D2Coding', Menlo, Consolas, monospace !important; font-style: normal !important; letter-spacing: 0 !important; font-weight: 500 !important;
-  opacity: 0 !important; transform: none !important; transition: opacity .6s !important; }
-body.lyr-type #lyrics:not(.plain) .line.past { opacity: .32 !important; }
+/* 타자기: 진짜로 한 글쇠씩 침(typer). 한글은 자음·모음 순서로 찍히고, 커서는 방금 친 글자 바로 뒤에 붙음 */
+body.lyr-type #lyrics:not(.plain) .line { font-family: 'Special Elite', 'Nanum Myeongjo', 'Noto Serif KR', 'Batang', monospace !important; font-style: normal !important; letter-spacing: .01em !important; font-weight: 700 !important; line-height: 1.6;
+  opacity: 0 !important; transform: none !important; transition: opacity .35s !important; }
+body.lyr-type #lyrics:not(.plain) .line.past { opacity: .3 !important; }
 body.lyr-type #lyrics:not(.plain) .line.past.near { opacity: .55 !important; }
-body.lyr-type #lyrics:not(.plain) .line.active { opacity: 1 !important; width: fit-content; clip-path: inset(-20% calc((1 - min(1, var(--p) * 2.6)) * 100%) -20% -2%); transition: --p .12s linear, opacity .3s !important; }
-body.lyr-type #lyrics:not(.plain) .line.active::after { content: '▍'; margin-left: .1em; animation: caret .9s steps(1) infinite; }
+body.lyr-type #lyrics:not(.plain) .line.active { opacity: 1 !important; transition: none !important; }
+body.lyr-type #lyrics:not(.plain) .line.gap .lt { font-size: 1em; letter-spacing: 0; }
+body.lyr-type #lyrics:not(.plain) #lyricsInner { transition: transform .2s cubic-bezier(.3, 1.35, .5, 1) !important; }   /* 줄 바꿈: 종이가 착 올라감 */
+body.lyr-type #lyrics:not(.plain) .line:not(.gap) .lt { font-size: 1.16em; }
+.lt .tw { display: inline-block; white-space: nowrap; }
+.lt .tc { display: inline-block; position: relative; white-space: pre; visibility: hidden; opacity: var(--ink, 1); transform: translateY(var(--ty, 0)) rotate(var(--tr, 0deg)); }
+.lt .tc.on { visibility: visible; }
+.lt .tc.hit { animation: tyHit .11s ease-out; }
+@keyframes tyHit { from { opacity: 1; transform: translateY(-.07em) scale(1.13); } }
+.lt .tc.cur::after { content: ''; position: absolute; left: calc(100% + .07em); top: .12em; width: .09em; height: 1.15em; background: currentColor; visibility: visible; }
+.lt .tc.cur.start::after { left: 0; }
+.lt.idle .tc.cur::after { animation: caret 1s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 /* 시네마: 가운데 정렬, 지금 줄만 또렷하고 나머지는 초점이 나감
    부드럽게: ① 글자를 1.18배 크기로 그려 두고 나머지 줄을 줄여서 보여 줌(지금 줄은 scale 1 → 커질 때 흐릿해졌다 또렷해지는 현상 없음)
@@ -2325,6 +2335,51 @@ const lyrFx = {
   },
 };
 
+/* ═══════════════ 타자기 가사 ═══════════════
+   줄마다 '글쇠 누르는 순간' 목록을 만들고, 다음 글쇠 시각에만 깨어나 한 번씩 찍음.
+   빠르기는 줄 길이에 맞추되 사람처럼 들쭉날쭉하고, 띄어쓰기·쉼표 뒤에서 잠깐 쉼 */
+const typer = {
+  line: -1, node: null, keys: [], k: 0, timer: 0, fonts: false,
+  on() { return settings.lyrStyle === 'type' && lyrics.synced; },
+  CHO: 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JOIN: { 9: 8, 10: 8, 11: 8, 14: 13, 15: 13, 16: 13, 19: 18 }, TAIL: { 3: 1, 5: 4, 6: 4, 9: 8, 10: 8, 11: 8, 12: 8, 13: 8, 14: 8, 15: 8, 18: 17 },
+  /* 한 글자를 찍히는 순서로: 닭 → ㄷ 다 달 닭 */
+  steps(ch) {
+    const c = ch.charCodeAt(0) - 0xac00; if (c < 0 || c > 11171) return [ch];
+    const l = Math.floor(c / 588), v = Math.floor(c % 588 / 28), t = c % 28, f = (v, t) => String.fromCharCode(0xac00 + l * 588 + v * 28 + t), out = [this.CHO[l]];
+    if (v in this.JOIN) out.push(f(this.JOIN[v], 0)); out.push(f(v, 0)); if (t in this.TAIL) out.push(f(v, this.TAIL[t])); if (t) out.push(ch); return out;
+  },
+  rnd(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); },   // 같은 줄은 늘 같은 리듬
+  build(i) {
+    this.finish(); this.line = i; this.keys = []; this.k = 0; const n = this.node = lyrics.nodes[i]; if (!n) return;
+    const L = lyrics.lines[i], lt = n.querySelector('.lt'), gap = n.classList.contains('gap'), text = gap ? '' : L.text; lt.textContent = '';
+    const add = (box, ch, j) => { const e = document.createElement('span'); e.className = 'tc'; e.textContent = ch; const q = this.rnd(i * 97 + j); e.style.cssText = `--ink:${(.84 + .16 * q).toFixed(2)};--ty:${((this.rnd(i + j * 31) - .5) * .05).toFixed(3)}em;--tr:${((q - .5) * 1.5).toFixed(2)}deg`; box.appendChild(e); return e; };
+    let j = 0, w = 0, seed = i * 53; const start = add(lt, '\u200b', 0); start.classList.add('start'); this.keys.push({ e: start, s: '\u200b', d: 0 });
+    for (const word of text.split(/(\s+)/)) { if (!word) continue; const chars = [...word]; let box = lt;
+      if (word.trim() && chars.length <= 16 && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(word)) { box = document.createElement('span'); box.className = 'tw'; lt.appendChild(box); }
+      chars.forEach((ch, c) => { const e = add(box, ch, ++j), st = this.steps(ch); st.forEach((s, m) => { const q = this.rnd(++seed); let d = (ch === ' ' ? 70 : m ? 62 : 88) * (.6 + .85 * q); if (!c && j > 1) d += 45 * q; if (w) { d += w; w = 0; } this.keys.push({ e, s, d }); }); if (/[,.!?…)]/.test(ch)) w = 130; }); }
+    const nat = this.keys.reduce((a, k) => a + k.d, 0), dur = (lyrics.lines[i + 1]?.t ?? L.t + 4000) - L.t, f = nat ? clamp(clamp(nat, dur * .5, dur * .78) / nat, .12, 1.7) : 1;
+    let t = L.t; for (const k of this.keys) k.t = t += k.d * f;
+  },
+  finish() { if (this.node) { this.set(this.keys.length, true); this.node.querySelectorAll('.cur').forEach(e => e.classList.remove('cur')); } clearTimeout(this.timer); },
+  set(k, quiet) {
+    if (k < this.k) { for (const x of this.keys) { x.e.classList.remove('on', 'hit', 'cur'); } this.k = 0; }
+    for (let n = this.k; n < k; n++) { const { e, s } = this.keys[n]; if (e.textContent !== s) e.textContent = s; e.classList.add('on'); }
+    if (k && k !== this.k) { this.node.querySelector('.cur')?.classList.remove('cur'); const e = this.keys[k - 1].e; e.classList.add('cur'); if (!quiet && !REDUCED && e.textContent.trim() && k > 1) { e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); } }
+    this.k = k;
+  },
+  update(i, t, force) {
+    if (!this.on()) { if (this.node) this.reset(); return; }
+    if (!this.fonts) { this.fonts = true; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Special+Elite&family=Nanum+Myeongjo:wght@700&display=swap'; document.head.appendChild(l); }
+    if (i !== this.line || this.node !== lyrics.nodes[i]) this.build(i); if (!this.node) return;
+    let k = this.k; while (k < this.keys.length && this.keys[k].t <= t) k++; while (k > 0 && this.keys[k - 1].t > t) k--;
+    if (REDUCED) k = this.keys.length; this.set(Math.max(1, k), force && k - this.k > 2);
+    this.node.querySelector('.lt').classList.toggle('idle', k >= this.keys.length || !S.playing);
+    clearTimeout(this.timer); if (S.playing && k < this.keys.length) this.timer = setTimeout(() => { if (this.on() && this.line === i) this.update(i, S.pos() + lyrics.offset() * 1000); }, clamp(this.keys[k].t - t, 4, 400));
+  },
+  /* 다른 스타일로 바꾸면 원래 글자로 되돌림 */
+  reset() { clearTimeout(this.timer); this.node = null; this.line = -1; this.keys = []; this.k = 0; lyrics.nodes?.forEach((n, i) => { const lt = n.querySelector('.lt'); if (lt?.querySelector('.tc')) lt.textContent = lyrics.lines[i]?.text || '· · ·'; }); },
+};
+
 /* 한국어·일본어 가사를 로마자 발음으로 적은 것(Pillyohajana ...)인지 가려냄. 영어 노래는 걸리지 않아야 함 */
 const NATIVE = /[가-힣\u3040-\u30ff\u4e00-\u9fff]/, KO_ROMA = /^(?:(?:kk|tt|pp|ss|jj|ch|[gndrlmbsjktph])?(?:yeo|yae|wae|eo|eu|ae|oe|wa|wo|we|wi|ui|ya|ye|yo|yu|[aeiou])(?:ng|[nlmgkbptsd])?)+$/;
 const JA_ROMA = new Set('wa wo ga ni mo kara dake kimi boku watashi anata kono sono nai nani hito koto itsu mada zutto kokoro sekai yume ima datte demo'.split(' '));
@@ -2441,7 +2496,7 @@ const lyrics = {
   },
   async load(t) {
     const my = ++this.token;
-    this.show(false); this.lines = []; this.idx = -1; this.el.innerHTML = ''; this.el.style.transform = 'translateY(0)'; lyrFx.reset();
+    this.show(false); this.lines = []; this.idx = -1; this.el.innerHTML = ''; this.el.style.transform = 'translateY(0)'; lyrFx.reset(); typer.node = null; typer.line = -1;
     this.head(t); if (settings.lyrStyle === 'dm') dmAva.load(t);
     let res = this.cache.get(t.id);
     if (res === undefined && !t.lrc) res = await this.saved(t.id);
@@ -2512,7 +2567,7 @@ const lyrics = {
       const a = this.lines[i].t, b = this.lines[i + 1]?.t ?? a + 4000, pr = clamp((t - a) / Math.max(400, (b - a) * .9), 0, 1);
       this.nodes[i].style.setProperty('--p', pr.toFixed(3)); this.nodes[i].firstChild?.style?.setProperty('--p', pr.toFixed(3));
     }
-    lyrFx.update(i, t, force);
+    lyrFx.update(i, t, force); if (settings.lyrStyle === 'type' || typer.node) typer.update(i, t, force);
     if (i === this.idx && !force) return;
     const prev = this.idx; this.idx = i;
     this.nodes.forEach((n, k) => { n.classList.toggle('active', k === i); n.classList.toggle('near', Math.abs(k - i) === 1); n.classList.toggle('past', k < i);
@@ -5188,7 +5243,7 @@ bindRange('#rCarSpd', 'carSpd'); bindSeg('#segVfd', 'carVfd'); bindSeg('#segLamp
 bindSeg('#segNeon', 'jbNeon'); bindCheck('#cBubbles', 'jbBubbles'); bindCheck('#cBulbs', 'jbBulbs'); bindCheck('#cCarRain', 'carRain');
 bindSeg('#segPlSide', 'plSide', () => settings.theme === 'flow' && setTimeout(() => flow.go(flow.idx, true), 500)); bindSeg('#segPlW', 'plW');
 bindRange('#rLs', 'ls', () => setTimeout(() => lyrics.update(S.pos(), true), 50));
-function applyLyrStyle() { ['dm', 'kara', 'type', 'cine', ...Object.keys(FX_MODES)].forEach(v => body.classList.toggle('lyr-' + v, settings.lyrStyle === v)); body.classList.toggle('lyr-fx', !!FX_MODES[settings.lyrStyle]);
+function applyLyrStyle() { ['dm', 'kara', 'type', 'cine', ...Object.keys(FX_MODES)].forEach(v => body.classList.toggle('lyr-' + v, settings.lyrStyle === v)); body.classList.toggle('lyr-fx', !!FX_MODES[settings.lyrStyle]); if (typer.node && !typer.on()) typer.reset();
   body.classList.toggle('lyr-lq', settings.cityQ === 'low'); }   // 그래픽 품질 '낮음'이면 DM 점 애니메이션 끔
 bindSeg('#segLyrStyle', 'lyrStyle', () => { applyLyrStyle(); if (settings.lyrStyle === 'dm') dmAva.load(S.track); setTimeout(() => lyrics.update(S.pos(), true), 80); });
 $('#sLyrAdj').onclick = () => lyrPos.toggle(true);
