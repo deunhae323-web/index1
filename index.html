@@ -537,7 +537,7 @@ body.theme-jukebox #jbScene { display: block; }
 #jbScene .flat { background: center / 100% 100% no-repeat; }
 #jbScene canvas { opacity: 0; transition: opacity .8s ease; } #jbScene.gl canvas { opacity: 1; }
 /* 시계·가사 뒤만 부드럽게 어둡게 */
-#jbScene .shade { position: absolute; inset: 0; background: radial-gradient(ellipse 34% 30% at 72% 17%, rgba(8,2,6,.62), transparent 100%), radial-gradient(ellipse 40% 34% at 72% 60%, rgba(8,2,6,.5), transparent 100%), linear-gradient(0deg, rgba(8,2,6,.35), transparent 22%); }
+#jbScene .shade { position: absolute; inset: 0; background: radial-gradient(ellipse 23% 30% at 62% 17%, rgba(8,2,6,.62), transparent 100%), radial-gradient(ellipse 40% 34% at 72% 60%, rgba(8,2,6,.5), transparent 100%), linear-gradient(0deg, rgba(8,2,6,.35), transparent 22%); }
 #jbScene.tall .pic { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
 #jbScene.tall .shade { background: linear-gradient(transparent 50%, rgba(8,2,6,.75) 66%); }
 body.theme-jukebox #edge { display: none; }
@@ -4809,7 +4809,7 @@ const JB_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 /* 다이너 장면. Blender로 조명별로 따로 구운 그림(방, 호박색 등, 아치·기둥·U자 네온)을 셰이더에서 색을 입혀 더함.
    빛은 더하기라서, 네온 색을 바꾸면 벽돌과 체크 바닥에 비친 색까지 같이 바뀜 */
 const jbScene = {
-  V: '1', FILES: ['room', 'amb', 'arch', 'pil', 'u'], AR: 16 / 9,
+  V: '2', FILES: ['room', 'amb', 'arch', 'pil', 'u', 'sign'], AR: 16 / 9,
   LAB: [[0.26767, 0.25723], [0.29618, 0.25723], [0.29196, 0.30267], [0.26307, 0.30267]],   // 판 라벨을 감싸는 사각형의 네 모서리 (그림 안 비율)
   PAL: { rainbow: ['#ffc62e', '#9be03a', '#1ed08c', '#23a8e8', '#5a6bff', '#a24dff', '#ff5fc0', '#ff9a4a'], pink: ['#ff5aa8', '#ff2e88', '#ff7ec0', '#ff3fa0', '#ff2a7a', '#ff8fd0', '#ff4f9c', '#ff9ab8'] },
   lin(c) { const m = c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : (c.match(/[\d.]+/g) || [255, 160, 90]).slice(0, 3).map(Number); return m.map(v => (v / 255) ** 2.2); },
@@ -4842,7 +4842,7 @@ const jbScene = {
     const p = gl.createProgram();
     gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 v; void main(){ v = vec2(a.x * .5 + .5, .5 - a.y * .5); gl_Position = vec4(a, 0., 1.); }'));
     gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision highp float; varying vec2 v;
-      uniform sampler2D t0, t1, t2, t3, t4; uniform vec3 c[8]; uniform float ph, T, amb, neon, bub;
+      uniform sampler2D t0, t1, t2, t3, t4, t5; uniform vec3 c[8]; uniform float ph, T, amb, neon, bub, sgn;
       vec3 dec(sampler2D t) { return pow(texture2D(t, v).rgb, vec3(2.2)) * 4.; }
       vec3 net(sampler2D t) { vec3 x = dec(t); float m = max(x.r, max(x.g, x.b)); return x * (1. + 1.4 * (1. - smoothstep(.12, .6, m))); }   // 벽과 바닥에 번지는 빛은 조금 더 살림
       vec3 ramp(float x) { x = fract(x) * 8.; vec3 o = vec3(0.); for (int i = 0; i < 8; i++) { float d = abs(x - float(i)); d = min(d, 8. - d); o += c[i] * smoothstep(1., 0., d); } return o; }
@@ -4858,7 +4858,7 @@ const jbScene = {
         float y = clamp(v.y, .10, .86);
         vec3 ca = ramp((y - .10) * 1.42 + ph), cp = ramp(.36 + (y - .39) * 1.05 + ph), cu = ramp(.74 + (y - .55) * .62 + ph);
         vec3 pil = net(t3); float b = bub > 0. ? (bubbles(.15716) + bubbles(.37038)) * bub : 0.;
-        vec3 o = dec(t0) + dec(t1) * amb + (net(t2) * ca + pil * cp * (1. + b * .7) + net(t4) * mix(cu, vec3(1., .72, .42), .35)) * neon + b * .10 * neon;
+        vec3 o = dec(t0) + dec(t1) * amb + dec(t5) * sgn + (net(t2) * ca + pil * cp * (1. + b * .7) + net(t4) * mix(cu, vec3(1., .72, .42), .35)) * neon + b * .10 * neon;
         o = mix(o, .55 + .45 * (1. - exp((.55 - o) / .45)), step(.55, o));
         gl_FragColor = vec4(pow(o, vec3(1. / 2.2)) + (h(gl_FragCoord.xy + fract(T)) - .5) / 170., 1.); }`));
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('셰이더 연결 실패'); gl.useProgram(p);
@@ -4866,7 +4866,7 @@ const jbScene = {
     const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     this.ims.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); for (const [k, q] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[q]); gl.uniform1i(gl.getUniformLocation(p, 't' + i), i); });
-    this.u = Object.fromEntries(['c', 'ph', 'T', 'amb', 'neon', 'bub'].map(n => [n, gl.getUniformLocation(p, n)]));
+    this.u = Object.fromEntries(['c', 'ph', 'T', 'amb', 'neon', 'bub', 'sgn'].map(n => [n, gl.getUniformLocation(p, n)]));
     if (!this.gl) {
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; $('#jbScene').classList.remove('gl'); });
       cv.addEventListener('webglcontextrestored', () => { this.lost = false; try { this.init(); } catch {} });
@@ -4889,7 +4889,7 @@ const jbScene = {
     if (flow && S.playing) this.phase = (this.phase + dt / 70) % 1; else if (!settings.jbBulbs) this.phase = 0;
     if (!this.dirty && !flow && !bub && mv < .002 && Math.abs(d) < .004) return; this.dirty = false;
     const t = ts / 1000, beat = S.playing && !REDUCED ? .10 * Math.sin(t * 2.1) + .05 * Math.sin(t * 5.3) : 0;
-    gl.uniform3fv(this.u.c, this.col); gl.uniform1f(this.u.ph, -this.phase); gl.uniform1f(this.u.T, REDUCED ? 0 : t % 1000); gl.uniform1f(this.u.amb, .55 + .45 * this.lit + beat); gl.uniform1f(this.u.neon, this.lit * .88); gl.uniform1f(this.u.bub, bub ? 1 : 0);
+    gl.uniform3fv(this.u.c, this.col); gl.uniform1f(this.u.ph, -this.phase); gl.uniform1f(this.u.T, REDUCED ? 0 : t % 1000); gl.uniform1f(this.u.amb, .55 + .45 * this.lit + beat); gl.uniform1f(this.u.neon, this.lit * .88); gl.uniform1f(this.u.bub, bub ? 1 : 0); gl.uniform1f(this.u.sgn, (.35 + .65 * this.lit) * (1 + beat * .5));   // 오른쪽 네온사인
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   },
 };
