@@ -2325,6 +2325,16 @@ const lyrFx = {
   },
 };
 
+/* 한국어·일본어 가사를 로마자 발음으로 적은 것(Pillyohajana ...)인지 가려냄. 영어 노래는 걸리지 않아야 함 */
+const NATIVE = /[가-힣\u3040-\u30ff\u4e00-\u9fff]/, KO_ROMA = /^(?:(?:kk|tt|pp|ss|jj|ch|[gndrlmbsjktph])?(?:yeo|yae|wae|eo|eu|ae|oe|wa|wo|we|wi|ui|ya|ye|yo|yu|[aeiou])(?:ng|[nlmgkbptsd])?)+$/;
+const JA_ROMA = new Set('wa wo ga ni mo kara dake kimi boku watashi anata kono sono nai nani hito koto itsu mada zutto kokoro sekai yume ima datte demo'.split(' '));
+const isRoma = text => {
+  if (!text || (text.match(/[가-힣\u3040-\u30ff\u4e00-\u9fff]/g) || []).length > 8) return false;
+  const w = text.replace(/\[[^\]]*\]/g, ' ').toLowerCase().match(/[a-z]+/g) || []; if (w.length < 12) return false;
+  const ko = w.filter(x => x.length > 2 && /eo|eu|kk|tt|pp|jj|ae/.test(x) && KO_ROMA.test(x)), ja = w.filter(x => JA_ROMA.has(x));
+  return (new Set(ko).size >= 4 && ko.length / w.length >= .06) || (new Set(ja).size >= 5 && ja.length / w.length >= .1);
+};
+
 const lyrics = {
   cache: new Map(), offsets: new Map(Object.entries(store.get('lrcOff', {}))), lines: [], synced: false, idx: -1, token: 0,
   /* 받아 온 가사를 브라우저 Cache Storage에 보관 (30일, 들을 때마다 다시 30일). 찾지 못한 곡은 3일 뒤 다시 찾아봄 */
@@ -2332,14 +2342,15 @@ const lyrics = {
   async saved(id) {
     if (!id || !('caches' in window)) return undefined;
     try { const c = await caches.open(this.LRC), r = await c.match('https://lrc.cache/' + encodeURIComponent(id)); if (!r) return undefined;
-      const j = await r.json(), age = Date.now() - j.at, keep = j.res ? 30 : 3; if (!j.res && j.v !== 2) return undefined;   // 예전 버전은 연결 실패도 '없음'으로 저장했으므로 다시 찾아봄
+      const j = await r.json(), age = Date.now() - j.at, roma = isRoma(j.res?.synced || j.res?.plain), keep = j.res && !roma ? 30 : 3; if (!j.res && !(j.v >= 2)) return undefined;   // 예전 버전은 연결 실패도 '없음'으로 저장했으므로 다시 찾아봄
+      if (roma && j.v !== 3) return undefined;   // 로마자 발음으로 저장해 둔 가사는 원래 글자로 다시 찾아봄
       if (age > keep * 864e5) { c.delete('https://lrc.cache/' + encodeURIComponent(id)); return undefined; }
-      if (j.res && age > 864e5) this.save(id, j.res);   // 하루 이상 지났으면 보관 기간 새로 시작
+      if (j.res && !roma && age > 864e5) this.save(id, j.res);   // 하루 이상 지났으면 보관 기간 새로 시작
       return j.res; } catch { return undefined; }
   },
   async save(id, res) {
     if (!id || !('caches' in window)) return;
-    try { const c = await caches.open(this.LRC); await c.put('https://lrc.cache/' + encodeURIComponent(id), new Response(JSON.stringify({ at: Date.now(), v: 2, res }), { headers: { 'content-type': 'application/json' } })); } catch {}
+    try { const c = await caches.open(this.LRC); await c.put('https://lrc.cache/' + encodeURIComponent(id), new Response(JSON.stringify({ at: Date.now(), v: 3, res }), { headers: { 'content-type': 'application/json' } })); } catch {}
   },
   async prune() {
     if (!('caches' in window)) return;
@@ -2379,10 +2390,28 @@ const lyrics = {
         const r = await get(base + 'search?' + new URLSearchParams(q));
         if (!r.ok) continue;
         const list = await r.json(); if (Array.isArray(list)) all.push(...list);
-        if (all.some(x => x && x.syncedLyrics && Math.abs((x.duration || 0) - dur) <= 8)) break;
+        if (all.some(x => x && x.syncedLyrics && Math.abs((x.duration || 0) - dur) <= 8 && !isRoma(x.syncedLyrics))) break;
       } catch {}
     }
-    const res = this.vote(all, dur) || this.pick(all, dur); if (!res && failed) throw new Error('가사 서버에 연결하지 못함'); return res;
+    const near = x => x && Math.abs((x.duration || 0) - dur) <= 8, txt = x => x.syncedLyrics || x.plainLyrics, roma = all.filter(x => near(x) && isRoma(txt(x)));
+    if (roma.length && !all.some(x => near(x) && NATIVE.test(txt(x) || ''))) {   /* 3) 로마자 발음만 있으면, 제목만으로 한 번 더. 가수 이름이 한글로 올라간 가사도 싱크가 맞으면 같은 곡으로 봄 */
+      try { const r = await get(base + 'search?' + new URLSearchParams({ track_name: title })); if (r.ok) for (const x of await r.json()) if (near(x) && NATIVE.test(txt(x) || '') && roma.some(o => this.sameTime(o, x))) all.push(x); } catch {}
+    }
+    const use = this.native(all, near, txt, roma), res = this.vote(use, dur) || this.pick(use, dur); if (!res && failed) throw new Error('가사 서버에 연결하지 못함'); return res;
+  },
+  /* 글자는 달라도 줄이 나오는 시각이 거의 다 겹치면 같은 노래 */
+  sameTime(a, b) {
+    if (!a.syncedLyrics || !b.syncedLyrics) return false; const T = x => this.parse(x.syncedLyrics).filter(l => l.text).map(l => l.t), A = T(a), B = T(b);
+    return B.length >= 8 && B.filter(t => A.some(u => Math.abs(u - t) <= 1000)).length / B.length >= .7;
+  },
+  /* 로마자 발음 가사는 원래 글자로 된 게 있으면 버림. 원래 글자 가사에 시간이 없으면, 줄 수가 같은 로마자 가사의 시간을 옮겨 씀 */
+  native(all, near, txt, roma) {
+    if (!roma.length) return all; const nat = all.filter(x => near(x) && NATIVE.test(txt(x) || '')); if (!nat.length) return all;
+    if (nat.some(x => x.syncedLyrics)) return nat.filter(x => x.syncedLyrics);
+    for (const n of nat) { const P = n.plainLyrics.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      for (const o of roma) { if (!o.syncedLyrics) continue; const L = this.parse(o.syncedLyrics); if (L.filter(l => l.text).length !== P.length) continue;
+        let i = 0; const f = v => String(v).padStart(2, '0'); return [{ ...n, syncedLyrics: L.map(l => `[${f(Math.floor(l.t / 60000))}:${f((l.t % 60000 / 1000).toFixed(2)).padStart(5, '0')}] ${l.text ? P[i++] : ''}`).join('\n') }]; } }
+    return all;   // 시간이 안 맞으면 싱크되는 쪽을 그대로
   },
   /* 싱크 가사 후보끼리 비교: 앞쪽 가사 줄들의 시간이 1초 안으로 맞으면 '같은 싱크'로 보고 표를 셈.
      글자까지 똑같은 복사본은 한 표로 침 */
